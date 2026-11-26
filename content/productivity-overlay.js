@@ -1,8 +1,8 @@
 // Productivity overlay.
 //
-// A quote sheet that slides up from the bottom edge of the page. It exists to
+// A bottom sheet that slides up from the bottom edge of the page. It exists to
 // break the doom-scroll loop: it takes a slice of the screen for ~30 seconds,
-// shows one quote, and grows taller the further you scroll.
+// shows one card, and grows taller the further you scroll.
 //
 // Rules, in order of importance:
 //   1. It never blocks the page. The host spans the viewport but only the sheet
@@ -13,30 +13,48 @@
 //   3. It stays out of the way of real work. A burst is postponed while you are
 //      typing, while the tab is hidden, and while a video is fullscreen.
 //
-// Quotes come from a provider registered by another content script
-// (content/providers/quotes.js), so the deck can change without touching this
-// file:
+// ---------------------------------------------------------------------------
+// Decks (content is pluggable)
+// ---------------------------------------------------------------------------
+//
+// This file knows nothing about what it is showing. Every deck is a "provider"
+// registered by another content script (see content/providers/), so adding a
+// new subject — HSK, English vocab, curated news — means adding a file, not
+// touching this one.
 //
 //   productivityOverlay.registerProvider({
-//     id: "quotes",
-//     title: "Focus",
-//     next: () => ({ text, author, note, meta }), // may return a promise
+//     id: "hsk4",
+//     title: "Chinese · HSK 4",          // also the deck-switch button label
+//     style: { promptFont: "...", ... }, // optional rendering hints
+//     next: () => ({ prompt, answer, detail, meta }), // may return a promise
 //   });
 //
-// `text` is always visible. `audio`-like extras stay hidden until the user asks
-// for them, so the first thing you see is the quote and nothing to click.
+// `prompt` is always visible. `answer` and `detail` stay hidden until the user
+// asks for them, so the first thing you see is one thing to think about and
+// nothing to click.
+//
+// The header title is a button that cycles through the registered decks, and
+// the choice is remembered across pages and reloads.
 //
 // @typedef {Object} OverlayCard
-// @property {string} text  The always-visible line, e.g. the quote itself.
-// @property {string} [author]  Revealed on click, e.g. who said it.
-// @property {string} [note]  Revealed with the author, e.g. where it is from.
-// @property {string} [meta]  Small status line, e.g. "12 of 40".
+// @property {string} prompt  Always-visible text, e.g. the character.
+// @property {string} [answer]  Revealed on click, e.g. pinyin or who said it.
+// @property {string} [detail]  Revealed with the answer, e.g. the meaning.
+// @property {string} [meta]  Small status line, e.g. "HSK 4 · 12/50".
 // @property {string} [revealLabel]  Primary button before reveal.
 // @property {string} [nextLabel]  Primary button after reveal.
+//
+// @typedef {Object} OverlayStyle
+// @property {string} [promptFont]  CSS `font` shorthand for the prompt.
+// @property {string} [promptWeight]  CSS font-weight for the prompt.
+// @property {string} [promptLetterSpacing]
+// @property {string} [answerFont]  CSS `font` shorthand for the answer.
+// @property {string} [answerLetterSpacing]
 //
 // @typedef {Object} OverlayProvider
 // @property {string} id
 // @property {string} [title]  Shown in the panel header.
+// @property {OverlayStyle} [style]
 // @property {() => OverlayCard | Promise<OverlayCard>} next
 
 (() => {
@@ -81,8 +99,15 @@
   };
 
   const FONT_STACK = "system-ui, -apple-system, 'Segoe UI', sans-serif";
-  // Serif for the quote itself: it reads as a printed page rather than a feed.
-  const QUOTE_FONT_STACK = "Georgia, 'Iowan Old Style', 'Times New Roman', serif";
+
+  // Neutral fallback look. Every deck overrides what it needs.
+  const DEFAULT_CARD_STYLE = {
+    promptFont: `600 clamp(20px, 5vw, 30px)/1.35 ${FONT_STACK}`,
+    promptWeight: "400",
+    promptLetterSpacing: "0",
+    answerFont: `600 13px/1.4 ${FONT_STACK}`,
+    answerLetterSpacing: "0.04em",
+  };
 
   const providers = new Map();
 
@@ -319,10 +344,10 @@
       button { transition: opacity 120ms ease; }
       button:hover:not(:disabled) { opacity: 0.85; }
       button:focus-visible { outline: 2px solid ${COLORS.accent}; outline-offset: 2px; }
-      .author, .note { animation: overlay-reveal 140ms ease-out; }
+      .answer, .detail { animation: overlay-reveal 140ms ease-out; }
       @keyframes overlay-reveal { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
       @media (prefers-reduced-motion: reduce) {
-        .author, .note { animation: none; }
+        .answer, .detail { animation: none; }
         .panel { transition: none !important; }
         button { transition: none; }
       }
@@ -332,7 +357,7 @@
     const panel = document.createElement("section");
     panel.className = "panel";
     panel.setAttribute("role", "complementary");
-    panel.setAttribute("aria-label", "Quote overlay");
+    panel.setAttribute("aria-label", "Productivity overlay");
     css(panel, {
       position: "absolute",
       left: "0",
@@ -361,7 +386,8 @@
     panel.inert = true;
     panel.setAttribute("aria-hidden", "true");
 
-    // The header carries a label and nothing clickable: no ×, no minimize.
+    // The header carries only the deck name. There is still no × and no
+    // minimize: a burst ends on its timer or on Escape.
     const header = document.createElement("header");
     css(header, {
       display: "flex",
@@ -370,21 +396,31 @@
       flex: "0 0 auto",
     });
 
-    const title = document.createElement("span");
+    // The deck name doubles as the deck switcher once a second deck exists.
+    const title = document.createElement("button");
+    title.type = "button";
+    title.className = "deck";
     css(title, {
-      fontSize: "10px",
-      letterSpacing: "0.12em",
-      textTransform: "uppercase",
+      font: `10px/1.4 ${FONT_STACK}`,
+      padding: "3px 10px",
+      border: `1px solid ${COLORS.border}`,
+      borderRadius: "999px",
+      background: COLORS.surface,
       color: COLORS.muted,
+      letterSpacing: "0.1em",
+      textTransform: "uppercase",
       textAlign: "center",
+      maxWidth: "100%",
       overflow: "hidden",
       textOverflow: "ellipsis",
       whiteSpace: "nowrap",
+      cursor: "default",
     });
-    title.textContent = providers.get(state.activeProviderId)?.title ?? "Quote";
+    title.addEventListener("click", cycleProvider);
     header.append(title);
 
     const body = document.createElement("div");
+    body.className = "body";
     css(body, {
       flex: "1 1 auto",
       display: "flex",
@@ -397,36 +433,37 @@
       minHeight: "0",
     });
 
-    const text = document.createElement("p");
-    css(text, {
+    const prompt = document.createElement("p");
+    prompt.className = "prompt";
+    css(prompt, {
       margin: "0",
-      font: `italic clamp(17px, 4.4vw, 26px)/1.4 ${QUOTE_FONT_STACK}`,
-      fontWeight: "400",
+      font: DEFAULT_CARD_STYLE.promptFont,
+      fontWeight: DEFAULT_CARD_STYLE.promptWeight,
       wordBreak: "break-word",
       textWrap: "pretty",
     });
 
-    const author = document.createElement("p");
-    author.className = "author";
-    css(author, {
+    const answer = document.createElement("p");
+    answer.className = "answer";
+    css(answer, {
       margin: "0",
       display: "none",
-      fontSize: "13px",
-      letterSpacing: "0.04em",
+      font: DEFAULT_CARD_STYLE.answerFont,
+      letterSpacing: DEFAULT_CARD_STYLE.answerLetterSpacing,
       color: COLORS.accent,
     });
 
-    const note = document.createElement("p");
-    note.className = "note";
-    css(note, {
+    const detail = document.createElement("p");
+    detail.className = "detail";
+    css(detail, {
       margin: "0",
       display: "none",
-      fontSize: "12px",
+      font: `clamp(12.5px, 3.3vw, 15px)/1.45 ${FONT_STACK}`,
       color: COLORS.muted,
       maxWidth: "46ch",
     });
 
-    body.append(text, author, note);
+    body.append(prompt, answer, detail);
 
     const footer = document.createElement("footer");
     css(footer, {
@@ -438,6 +475,7 @@
     });
 
     const meta = document.createElement("span");
+    meta.className = "meta";
     css(meta, {
       fontSize: "11px",
       color: COLORS.muted,
@@ -446,7 +484,7 @@
       whiteSpace: "nowrap",
     });
 
-    const primary = makeButton("Who said it?");
+    const primary = makeButton("Reveal");
     primary.addEventListener("click", () => {
       if (state.answered) renderCard();
       else revealAnswer();
@@ -459,8 +497,8 @@
     const handle = document.createElement("button");
     handle.type = "button";
     handle.className = "handle";
-    handle.textContent = "❞ Quote";
-    handle.title = "Open the quote overlay";
+    handle.textContent = "❞ Study";
+    handle.title = "Open the productivity overlay";
     css(handle, {
       position: "absolute",
       left: "50%",
@@ -487,9 +525,34 @@
 
     state.host = host;
     state.shadow = shadow;
-    state.refs = { panel, handle, title, text, author, note, meta, primary };
+    state.refs = {
+      panel,
+      handle,
+      title,
+      prompt,
+      answer,
+      detail,
+      meta,
+      primary,
+    };
+    // The registry may already have an active deck (it registers before any
+    // UI exists), so paint from it now rather than trusting the defaults.
+    syncToActiveProvider();
     applyHeight();
     return true;
+  }
+
+  // Paint the header and card slots from whichever deck is active. Called both
+  // when a deck is selected and when the UI is first created, because those
+  // two events happen in either order.
+  function syncToActiveProvider() {
+    const title = state.refs.title;
+    if (title) {
+      title.textContent =
+        providers.get(state.activeProviderId)?.title ?? "Productivity";
+    }
+    applyCardStyle(providers.get(state.activeProviderId));
+    updateDeckAffordance();
   }
 
   function positionHandle() {
@@ -503,8 +566,31 @@
     handle.style.pointerEvents = state.visible ? "none" : "auto";
   }
 
-  function setTitle(label) {
-    if (state.refs.title) state.refs.title.textContent = label;
+  function updateDeckAffordance() {
+    const title = state.refs.title;
+    if (!title) return;
+    const switchable = providers.size > 1;
+    // Only advertise switching when there is something to switch to.
+    title.style.cursor = switchable ? "pointer" : "default";
+    title.title = switchable ? "Switch deck" : "";
+    title.disabled = !switchable;
+    if (!switchable) title.style.opacity = "1";
+  }
+
+  // Apply a deck's rendering hints to the card slots. Anything it does not
+  // specify falls back to the neutral default.
+  function applyCardStyle(provider) {
+    const { prompt, answer } = state.refs;
+    if (!prompt || !answer) return;
+    const style = { ...DEFAULT_CARD_STYLE, ...(provider?.style ?? {}) };
+
+    // `font` is a shorthand and resets weight, so weight is applied after it.
+    prompt.style.font = style.promptFont;
+    prompt.style.fontWeight = style.promptWeight;
+    prompt.style.letterSpacing = style.promptLetterSpacing;
+
+    answer.style.font = style.answerFont;
+    answer.style.letterSpacing = style.answerLetterSpacing;
   }
 
   function composeMeta(card) {
@@ -517,9 +603,9 @@
     const provider = providers.get(state.activeProviderId);
     if (!provider) {
       state.card = null;
-      state.refs.text.textContent = "No quote source";
-      state.refs.author.style.display = "none";
-      state.refs.note.style.display = "none";
+      state.refs.prompt.textContent = "No deck";
+      state.refs.answer.style.display = "none";
+      state.refs.detail.style.display = "none";
       state.refs.meta.textContent =
         "Register one with productivityOverlay.registerProvider";
       state.refs.primary.disabled = true;
@@ -538,23 +624,26 @@
       return;
     }
 
+    // A newer render may have started while this one was awaiting.
+    if (providers.get(state.activeProviderId) !== provider) return;
+
     state.card = card ?? null;
-    state.refs.text.textContent = card?.text ?? "—";
-    state.refs.author.textContent = card?.author ? `— ${card.author}` : "";
-    state.refs.note.textContent = card?.note ?? "";
+    state.refs.prompt.textContent = card?.prompt ?? "—";
+    state.refs.answer.textContent = card?.answer ?? "";
+    state.refs.detail.textContent = card?.detail ?? "";
     state.refs.meta.textContent = composeMeta(card);
-    state.refs.author.style.display = "none";
-    state.refs.note.style.display = "none";
-    state.refs.primary.textContent = card?.revealLabel ?? "Who said it?";
-    state.refs.primary.disabled = !card?.author && !card?.note;
+    state.refs.answer.style.display = "none";
+    state.refs.detail.style.display = "none";
+    state.refs.primary.textContent = card?.revealLabel ?? "Reveal";
+    state.refs.primary.disabled = !card?.answer && !card?.detail;
   }
 
   function revealAnswer() {
     if (!state.card) return;
     state.answered = true;
-    if (state.card.author) state.refs.author.style.display = "";
-    if (state.card.note) state.refs.note.style.display = "";
-    state.refs.primary.textContent = state.card.nextLabel ?? "Next quote";
+    if (state.card.answer) state.refs.answer.style.display = "";
+    if (state.card.detail) state.refs.detail.style.display = "";
+    state.refs.primary.textContent = state.card.nextLabel ?? "Next";
     state.refs.meta.textContent = composeMeta(state.card);
   }
 
@@ -563,8 +652,19 @@
   function setActiveProvider(id) {
     if (!providers.has(id)) return;
     state.activeProviderId = id;
-    setTitle(providers.get(id).title);
+    syncToActiveProvider();
     if (state.visible) renderCard();
+  }
+
+  // Cycle to the next deck and remember it. There are only a handful of decks,
+  // so insertion order is a stable, predictable cycle.
+  function cycleProvider() {
+    if (providers.size < 2) return;
+    const ids = [...providers.keys()];
+    const nextId = ids[(ids.indexOf(state.activeProviderId) + 1) % ids.length];
+    state.preferredProviderId = nextId;
+    writeState({ providerId: nextId });
+    setActiveProvider(nextId);
   }
 
   function claimBurstSlot() {
@@ -676,6 +776,7 @@
 
     providers.set(provider.id, {
       title: provider.title ?? provider.id,
+      style: provider.style ?? {},
       next: provider.next,
     });
 
@@ -683,6 +784,7 @@
     if (!state.activeProviderId || provider.id === state.preferredProviderId) {
       setActiveProvider(provider.id);
     }
+    updateDeckAffordance();
 
     return () => providers.delete(provider.id);
   }
@@ -695,10 +797,12 @@
       writeState({ providerId: id });
       setActiveProvider(id);
     },
+    cycleProvider,
     open: () => openOverlay({ manual: true }),
     close: endBurst, // for tests and conflicts; not wired to any button
     isOpen: () => state.visible,
     getProviders: () => [...providers.keys()],
+    getActiveProvider: () => state.activeProviderId,
     getHeightPercent: heightPercent,
     getScrollAccum: () => state.scrollAccum,
     resetGrowth: () => {
@@ -728,7 +832,7 @@
       true
     );
 
-    // A fullscreen video should not get a quote sheet over the credits.
+    // A fullscreen video should not get a card over the credits.
     document.addEventListener("fullscreenchange", () => {
       if (isFullscreen()) endBurst();
     });

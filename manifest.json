@@ -33,7 +33,7 @@
       "matches": ["<all_urls>"],
       "js": [
         "content/productivity-overlay.js",
-        "content/providers/quotes.js"
+        "content/providers/hsk4.js"
       ],
       "run_at": "document_idle",
       "all_frames": false
