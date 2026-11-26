@@ -1,0 +1,759 @@
+// Productivity overlay.
+//
+// A quote sheet that slides up from the bottom edge of the page. It exists to
+// break the doom-scroll loop: it takes a slice of the screen for ~30 seconds,
+// shows one quote, and grows taller the further you scroll.
+//
+// Rules, in order of importance:
+//   1. It never blocks the page. The host spans the viewport but only the sheet
+//      itself accepts pointer events, and Escape always ends the current burst.
+//   2. It escalates with scrolling. Scroll distance is counted per day; every
+//      `growth.stepScrollPx` makes the sheet a little taller. Scroll enough and
+//      a burst opens on its own.
+//   3. It stays out of the way of real work. A burst is postponed while you are
+//      typing, while the tab is hidden, and while a video is fullscreen.
+//
+// Quotes come from a provider registered by another content script
+// (content/providers/quotes.js), so the deck can change without touching this
+// file:
+//
+//   productivityOverlay.registerProvider({
+//     id: "quotes",
+//     title: "Focus",
+//     next: () => ({ text, author, note, meta }), // may return a promise
+//   });
+//
+// `text` is always visible. `audio`-like extras stay hidden until the user asks
+// for them, so the first thing you see is the quote and nothing to click.
+//
+// @typedef {Object} OverlayCard
+// @property {string} text  The always-visible line, e.g. the quote itself.
+// @property {string} [author]  Revealed on click, e.g. who said it.
+// @property {string} [note]  Revealed with the author, e.g. where it is from.
+// @property {string} [meta]  Small status line, e.g. "12 of 40".
+// @property {string} [revealLabel]  Primary button before reveal.
+// @property {string} [nextLabel]  Primary button after reveal.
+//
+// @typedef {Object} OverlayProvider
+// @property {string} id
+// @property {string} [title]  Shown in the panel header.
+// @property {() => OverlayCard | Promise<OverlayCard>} next
+
+(() => {
+  const GLOBAL_KEY = "productivityOverlay";
+  if (globalThis[GLOBAL_KEY]) return;
+
+  const CONFIG = {
+    // Layout: a full-width sheet anchored to the bottom edge.
+    sheetMinHeightPercent: 26, // one quarter of the viewport to start
+    sheetMaxHeightPercent: 62, // cap, so the page never becomes unusable
+    // Timing.
+    sessionDurationMs: 30_000, // how long one burst stays up
+    intervalMs: 5 * 60_000, // gap between scheduled bursts
+    firstDelayMs: 12_000, // delay before the first burst on a page
+    typingDeferMs: 30_000, // wait this long if you are mid-sentence
+    // Doom-scroll punishment. Growth survives reloads and resets once a day.
+    growth: {
+      enabled: true,
+      stepScrollPx: 900, // one "step" of penalty
+      stepPercent: 3, // height added per step
+      resetPeriod: "daily", // "daily" | "never"
+    },
+    // Open a burst on your own scrolling, not just on the clock.
+    scrollTrigger: {
+      enabled: true,
+      steps: 3, // steps of scrolling that earn an immediate burst
+      cooldownMs: 90_000, // never two scroll-triggered bursts in a row
+    },
+    // Hostname suffixes where the overlay must never open on its own.
+    disabledHosts: [],
+    storageKey: "productivityOverlay",
+    hostId: "productivity-overlay-host",
+  };
+
+  const COLORS = {
+    background: "#0f172a",
+    surface: "#1e293b",
+    border: "#334155",
+    text: "#e2e8f0",
+    muted: "#94a3b8",
+    accent: "#38bdf8",
+  };
+
+  const FONT_STACK = "system-ui, -apple-system, 'Segoe UI', sans-serif";
+  // Serif for the quote itself: it reads as a printed page rather than a feed.
+  const QUOTE_FONT_STACK = "Georgia, 'Iowan Old Style', 'Times New Roman', serif";
+
+  const providers = new Map();
+
+  const state = {
+    activeProviderId: null,
+    preferredProviderId: null,
+    visible: false,
+    answered: false,
+    card: null,
+    host: null,
+    shadow: null,
+    showTimer: null,
+    hideTimer: null,
+    persistTimer: null,
+    scrollAccum: 0, // total scroll for the day, drives growth
+    scrollSinceBurst: 0, // scroll since the last burst, drives the trigger
+    lastBurstAt: 0,
+    lastScrollY: 0,
+    growthDate: null,
+    refs: {},
+  };
+
+  // ---------- small helpers ----------
+
+  function css(element, styles) {
+    Object.assign(element.style, styles);
+  }
+
+  function makeButton(label) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    css(button, {
+      font: "inherit",
+      padding: "11px 18px",
+      borderRadius: "8px",
+      border: "none",
+      cursor: "pointer",
+      fontWeight: "600",
+      fontSize: "14px",
+      background: COLORS.accent,
+      color: "#0b1220",
+      flex: "0 0 auto",
+    });
+    return button;
+  }
+
+  function todayKey() {
+    const now = new Date();
+    return `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+  }
+
+  // ---------- storage ----------
+
+  // chrome.storage.local is shared by every tab, which is what makes the
+  // schedule global: one burst every `intervalMs`, not one burst per tab.
+  function hasExtensionStorage() {
+    return Boolean(globalThis.chrome?.storage?.local);
+  }
+
+  async function readState() {
+    try {
+      if (hasExtensionStorage()) {
+        const data = await chrome.storage.local.get(CONFIG.storageKey);
+        return data?.[CONFIG.storageKey] ?? {};
+      }
+      return JSON.parse(localStorage.getItem(CONFIG.storageKey) ?? "{}");
+    } catch (error) {
+      console.warn("[overlay] Could not read stored state:", error);
+      return {};
+    }
+  }
+
+  async function writeState(patch) {
+    try {
+      if (hasExtensionStorage()) {
+        const current = await readState();
+        await chrome.storage.local.set({
+          [CONFIG.storageKey]: { ...current, ...patch },
+        });
+        return;
+      }
+      const current = await readState();
+      localStorage.setItem(
+        CONFIG.storageKey,
+        JSON.stringify({ ...current, ...patch })
+      );
+    } catch (error) {
+      console.warn("[overlay] Could not write stored state:", error);
+    }
+  }
+
+  // ---------- environment checks ----------
+
+  function isDisabledHost() {
+    const hostname = location.hostname;
+    return CONFIG.disabledHosts.some(
+      (suffix) => hostname === suffix || hostname.endsWith(`.${suffix}`)
+    );
+  }
+
+  function isTyping() {
+    const element = document.activeElement;
+    if (!element) return false;
+    if (element.isContentEditable) return true;
+    return ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName);
+  }
+
+  function isFullscreen() {
+    return Boolean(document.fullscreenElement);
+  }
+
+  function isTooSmall() {
+    return window.innerWidth < 260 || window.innerHeight < 240;
+  }
+
+  // ---------- doom-scroll growth ----------
+
+  function steps() {
+    return Math.floor(state.scrollAccum / CONFIG.growth.stepScrollPx);
+  }
+
+  function heightPercent() {
+    if (!CONFIG.growth.enabled) return CONFIG.sheetMinHeightPercent;
+    const grown = CONFIG.sheetMinHeightPercent + steps() * CONFIG.growth.stepPercent;
+    return Math.min(CONFIG.sheetMaxHeightPercent, grown);
+  }
+
+  function applyHeight() {
+    const panel = state.refs.panel;
+    if (!panel) return;
+    panel.style.height = `${heightPercent()}%`;
+    panel.dataset.growthSteps = String(steps());
+  }
+
+  function schedulePersist() {
+    clearTimeout(state.persistTimer);
+    state.persistTimer = setTimeout(persistGrowth, 1_000);
+  }
+
+  function persistGrowth() {
+    writeState({
+      scrollAccum: state.scrollAccum,
+      growthDate: state.growthDate,
+    });
+  }
+
+  function resetGrowthIfStale(stored) {
+    const today = todayKey();
+
+    if (CONFIG.growth.resetPeriod !== "daily") {
+      state.scrollAccum = Number(stored.scrollAccum) || 0;
+      state.growthDate = stored.growthDate ?? today;
+      return;
+    }
+
+    // A different day, or a first run, starts the penalty over.
+    if (stored.growthDate !== today) {
+      state.scrollAccum = 0;
+      state.growthDate = today;
+      persistGrowth();
+      return;
+    }
+
+    state.scrollAccum = Number(stored.scrollAccum) || 0;
+    state.growthDate = today;
+  }
+
+  function onScroll() {
+    const y = window.scrollY || 0;
+    const delta = Math.abs(y - state.lastScrollY);
+    state.lastScrollY = y;
+    if (delta <= 0) return;
+
+    // Midnight can pass in a long-lived tab; roll the counter over here too.
+    if (CONFIG.growth.resetPeriod === "daily" && state.growthDate !== todayKey()) {
+      state.scrollAccum = 0;
+      state.growthDate = todayKey();
+    }
+
+    state.scrollAccum += delta;
+    state.scrollSinceBurst += delta;
+    applyHeight();
+    schedulePersist();
+    maybeOpenOnScroll();
+  }
+
+  function maybeOpenOnScroll() {
+    const { enabled, steps: triggerSteps, cooldownMs } = CONFIG.scrollTrigger;
+    if (!enabled || state.visible) return;
+    if (state.scrollSinceBurst < triggerSteps * CONFIG.growth.stepScrollPx) return;
+    if (Date.now() - state.lastBurstAt < cooldownMs) return;
+    if (document.hidden || isTyping() || isFullscreen() || isTooSmall()) return;
+
+    state.scrollSinceBurst = 0;
+    openOverlay({ manual: false });
+  }
+
+  function scrollStatLabel() {
+    if (!CONFIG.growth.enabled) return "";
+    const screens = Math.round(state.scrollAccum / 800);
+    if (screens < 1) return "";
+    return `${screens} screen${screens === 1 ? "" : "s"} scrolled today`;
+  }
+
+  // ---------- UI ----------
+
+  function ensureUi() {
+    if (state.host?.isConnected) return true;
+
+    const root = document.documentElement;
+    if (!root) return false;
+
+    const host = document.createElement("div");
+    host.id = CONFIG.hostId;
+    // The host spans the viewport but lets clicks through; only the sheet and
+    // the handle inside the shadow root accept pointer events.
+    css(host, {
+      position: "fixed",
+      top: "0",
+      left: "0",
+      width: "100%",
+      height: "100%",
+      zIndex: "2147483647",
+      pointerEvents: "none",
+    });
+
+    const shadow = host.attachShadow({ mode: "open" });
+
+    // Rules that cannot be expressed as inline styles. Layout-critical
+    // properties stay inline so the overlay survives a strict page CSP.
+    const style = document.createElement("style");
+    style.textContent = `
+      button { transition: opacity 120ms ease; }
+      button:hover:not(:disabled) { opacity: 0.85; }
+      button:focus-visible { outline: 2px solid ${COLORS.accent}; outline-offset: 2px; }
+      .author, .note { animation: overlay-reveal 140ms ease-out; }
+      @keyframes overlay-reveal { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) {
+        .author, .note { animation: none; }
+        .panel { transition: none !important; }
+        button { transition: none; }
+      }
+    `;
+    shadow.appendChild(style);
+
+    const panel = document.createElement("section");
+    panel.className = "panel";
+    panel.setAttribute("role", "complementary");
+    panel.setAttribute("aria-label", "Quote overlay");
+    css(panel, {
+      position: "absolute",
+      left: "0",
+      right: "0",
+      bottom: "0",
+      width: "100%",
+      height: `${CONFIG.sheetMinHeightPercent}%`,
+      boxSizing: "border-box",
+      display: "flex",
+      flexDirection: "column",
+      gap: "10px",
+      padding: "12px 18px 16px",
+      background: COLORS.background,
+      color: COLORS.text,
+      font: `14px/1.5 ${FONT_STACK}`,
+      borderTop: `1px solid ${COLORS.border}`,
+      boxShadow: "0 -10px 30px rgba(0, 0, 0, 0.35)",
+      pointerEvents: "auto",
+      // Hidden state: parked below the viewport edge.
+      transform: "translateY(101%)",
+      transition: "height 220ms ease-out, transform 260ms ease-out",
+      willChange: "transform",
+    });
+    // While hidden the sheet must not be reachable from the keyboard or a
+    // screen reader; it is off-screen, not merely transparent.
+    panel.inert = true;
+    panel.setAttribute("aria-hidden", "true");
+
+    // The header carries a label and nothing clickable: no ×, no minimize.
+    const header = document.createElement("header");
+    css(header, {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      flex: "0 0 auto",
+    });
+
+    const title = document.createElement("span");
+    css(title, {
+      fontSize: "10px",
+      letterSpacing: "0.12em",
+      textTransform: "uppercase",
+      color: COLORS.muted,
+      textAlign: "center",
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
+    });
+    title.textContent = providers.get(state.activeProviderId)?.title ?? "Quote";
+    header.append(title);
+
+    const body = document.createElement("div");
+    css(body, {
+      flex: "1 1 auto",
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: "8px",
+      textAlign: "center",
+      overflowY: "auto",
+      minHeight: "0",
+    });
+
+    const text = document.createElement("p");
+    css(text, {
+      margin: "0",
+      font: `italic clamp(17px, 4.4vw, 26px)/1.4 ${QUOTE_FONT_STACK}`,
+      fontWeight: "400",
+      wordBreak: "break-word",
+      textWrap: "pretty",
+    });
+
+    const author = document.createElement("p");
+    author.className = "author";
+    css(author, {
+      margin: "0",
+      display: "none",
+      fontSize: "13px",
+      letterSpacing: "0.04em",
+      color: COLORS.accent,
+    });
+
+    const note = document.createElement("p");
+    note.className = "note";
+    css(note, {
+      margin: "0",
+      display: "none",
+      fontSize: "12px",
+      color: COLORS.muted,
+      maxWidth: "46ch",
+    });
+
+    body.append(text, author, note);
+
+    const footer = document.createElement("footer");
+    css(footer, {
+      flex: "0 0 auto",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: "12px",
+    });
+
+    const meta = document.createElement("span");
+    css(meta, {
+      fontSize: "11px",
+      color: COLORS.muted,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
+    });
+
+    const primary = makeButton("Who said it?");
+    primary.addEventListener("click", () => {
+      if (state.answered) renderCard();
+      else revealAnswer();
+    });
+    footer.append(meta, primary);
+
+    panel.append(header, body, footer);
+
+    // Manual open affordance: it only opens. Escape is the way out of a burst.
+    const handle = document.createElement("button");
+    handle.type = "button";
+    handle.className = "handle";
+    handle.textContent = "❞ Quote";
+    handle.title = "Open the quote overlay";
+    css(handle, {
+      position: "absolute",
+      left: "50%",
+      bottom: "0",
+      transform: "translateX(-50%)",
+      font: `600 11px ${FONT_STACK}`,
+      padding: "6px 14px",
+      border: `1px solid ${COLORS.border}`,
+      borderBottom: "none",
+      borderRadius: "8px 8px 0 0",
+      background: COLORS.surface,
+      color: COLORS.text,
+      cursor: "pointer",
+      letterSpacing: "0.06em",
+      pointerEvents: "auto",
+      // A dark tab on a dark page disappears; give it an edge of its own.
+      boxShadow: "0 -2px 10px rgba(0, 0, 0, 0.5)",
+      opacity: "1",
+    });
+    handle.addEventListener("click", () => openOverlay({ manual: true }));
+
+    shadow.append(panel, handle);
+    root.appendChild(host);
+
+    state.host = host;
+    state.shadow = shadow;
+    state.refs = { panel, handle, title, text, author, note, meta, primary };
+    applyHeight();
+    return true;
+  }
+
+  function positionHandle() {
+    const { handle, panel } = state.refs;
+    if (!handle || !panel) return;
+    // Park the handle on top of the sheet, and hide it while the sheet is up.
+    handle.style.bottom = state.visible
+      ? `${Math.round(panel.getBoundingClientRect().height)}px`
+      : "0";
+    handle.style.opacity = state.visible ? "0" : "1";
+    handle.style.pointerEvents = state.visible ? "none" : "auto";
+  }
+
+  function setTitle(label) {
+    if (state.refs.title) state.refs.title.textContent = label;
+  }
+
+  function composeMeta(card) {
+    return [card?.meta, scrollStatLabel()].filter(Boolean).join(" · ");
+  }
+
+  // ---------- card rendering ----------
+
+  async function renderCard() {
+    const provider = providers.get(state.activeProviderId);
+    if (!provider) {
+      state.card = null;
+      state.refs.text.textContent = "No quote source";
+      state.refs.author.style.display = "none";
+      state.refs.note.style.display = "none";
+      state.refs.meta.textContent =
+        "Register one with productivityOverlay.registerProvider";
+      state.refs.primary.disabled = true;
+      return;
+    }
+
+    state.answered = false;
+
+    let card = null;
+    try {
+      card = await provider.next();
+    } catch (error) {
+      console.error("[overlay] Provider failed to produce a card:", error);
+      state.refs.meta.textContent = "Provider error — see console";
+      state.refs.primary.disabled = true;
+      return;
+    }
+
+    state.card = card ?? null;
+    state.refs.text.textContent = card?.text ?? "—";
+    state.refs.author.textContent = card?.author ? `— ${card.author}` : "";
+    state.refs.note.textContent = card?.note ?? "";
+    state.refs.meta.textContent = composeMeta(card);
+    state.refs.author.style.display = "none";
+    state.refs.note.style.display = "none";
+    state.refs.primary.textContent = card?.revealLabel ?? "Who said it?";
+    state.refs.primary.disabled = !card?.author && !card?.note;
+  }
+
+  function revealAnswer() {
+    if (!state.card) return;
+    state.answered = true;
+    if (state.card.author) state.refs.author.style.display = "";
+    if (state.card.note) state.refs.note.style.display = "";
+    state.refs.primary.textContent = state.card.nextLabel ?? "Next quote";
+    state.refs.meta.textContent = composeMeta(state.card);
+  }
+
+  // ---------- open / close ----------
+
+  function setActiveProvider(id) {
+    if (!providers.has(id)) return;
+    state.activeProviderId = id;
+    setTitle(providers.get(id).title);
+    if (state.visible) renderCard();
+  }
+
+  function claimBurstSlot() {
+    // Written before showing so other tabs skip this burst.
+    return writeState({ nextShowAt: Date.now() + CONFIG.intervalMs });
+  }
+
+  function openOverlay(options = {}) {
+    if (isTooSmall() || isFullscreen()) return;
+    if (!ensureUi()) return;
+
+    if (!state.activeProviderId) {
+      const first = providers.keys().next();
+      if (!first.done) setActiveProvider(first.value);
+    }
+
+    state.visible = true;
+    state.lastBurstAt = Date.now();
+    state.scrollSinceBurst = 0;
+
+    const { panel } = state.refs;
+    panel.inert = false;
+    panel.removeAttribute("aria-hidden");
+    applyHeight();
+    // Next frame, so the transform transition actually runs.
+    requestAnimationFrame(() => {
+      panel.style.transform = "translateY(0)";
+      positionHandle();
+    });
+    renderCard();
+
+    if (options.manual !== true) claimBurstSlot();
+
+    clearTimeout(state.hideTimer);
+    state.hideTimer = setTimeout(() => endBurst(), CONFIG.sessionDurationMs);
+  }
+
+  function endBurst() {
+    if (!state.visible) return;
+    state.visible = false;
+    clearTimeout(state.hideTimer);
+    const { panel } = state.refs;
+    if (panel) {
+      panel.style.transform = "translateY(101%)";
+      panel.inert = true;
+      panel.setAttribute("aria-hidden", "true");
+    }
+    // Hand focus back to the page if the sheet had it, or Escape leaves focus
+    // trapped on a button that has just slid off-screen.
+    if (state.shadow?.activeElement) state.shadow.activeElement.blur();
+    positionHandle();
+    scheduleNextBurst();
+  }
+
+  function scheduleNextBurst() {
+    clearTimeout(state.showTimer);
+    runSchedule();
+  }
+
+  // ---------- schedule ----------
+
+  async function runSchedule() {
+    // A burst is on screen; its hide timer owns the flow.
+    if (state.visible) return;
+
+    if (document.hidden) {
+      // Wait for the tab to come back rather than burning timers in the dark.
+      state.showTimer = setTimeout(runSchedule, CONFIG.typingDeferMs);
+      return;
+    }
+
+    const stored = await readState();
+    const now = Date.now();
+    let nextShowAt = Number(stored.nextShowAt);
+
+    if (!Number.isFinite(nextShowAt) || nextShowAt <= 0) {
+      nextShowAt = now + CONFIG.firstDelayMs;
+      await writeState({ nextShowAt });
+    }
+
+    const remaining = nextShowAt - now;
+    if (remaining > 0) {
+      clearTimeout(state.showTimer);
+      state.showTimer = setTimeout(runSchedule, Math.min(remaining, 2 ** 31 - 1));
+      return;
+    }
+
+    if (isTyping() || isFullscreen() || isTooSmall()) {
+      state.showTimer = setTimeout(runSchedule, CONFIG.typingDeferMs);
+      return;
+    }
+
+    await claimBurstSlot();
+    openOverlay({ manual: false });
+  }
+
+  // ---------- provider registry ----------
+
+  function registerProvider(provider) {
+    if (
+      !provider ||
+      typeof provider.id !== "string" ||
+      typeof provider.next !== "function"
+    ) {
+      throw new TypeError(
+        "Overlay provider needs a string id and a next() function"
+      );
+    }
+
+    providers.set(provider.id, {
+      title: provider.title ?? provider.id,
+      next: provider.next,
+    });
+
+    // A stored preference wins; otherwise the first registration becomes active.
+    if (!state.activeProviderId || provider.id === state.preferredProviderId) {
+      setActiveProvider(provider.id);
+    }
+
+    return () => providers.delete(provider.id);
+  }
+
+  globalThis[GLOBAL_KEY] = {
+    registerProvider,
+    unregisterProvider: (id) => providers.delete(id),
+    setProvider: (id) => {
+      state.preferredProviderId = id;
+      writeState({ providerId: id });
+      setActiveProvider(id);
+    },
+    open: () => openOverlay({ manual: true }),
+    close: endBurst, // for tests and conflicts; not wired to any button
+    isOpen: () => state.visible,
+    getProviders: () => [...providers.keys()],
+    getHeightPercent: heightPercent,
+    getScrollAccum: () => state.scrollAccum,
+    resetGrowth: () => {
+      state.scrollAccum = 0;
+      applyHeight();
+      persistGrowth();
+    },
+    config: CONFIG,
+  };
+
+  // ---------- boot ----------
+
+  function startTracking() {
+    state.lastScrollY = window.scrollY || 0;
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    // Escape ends the current burst. It does not cancel the next one, and it
+    // does not reset the growth you have already earned by scrolling.
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key !== "Escape" || !state.visible) return;
+        state.scrollSinceBurst = 0;
+        endBurst();
+        claimBurstSlot();
+      },
+      true
+    );
+
+    // A fullscreen video should not get a quote sheet over the credits.
+    document.addEventListener("fullscreenchange", () => {
+      if (isFullscreen()) endBurst();
+    });
+  }
+
+  function boot() {
+    if (isDisabledHost()) return;
+
+    // Registered before any await so no event is missed.
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) scheduleNextBurst();
+    });
+    window.addEventListener("focus", () => scheduleNextBurst());
+    // Persist growth before the tab goes away.
+    window.addEventListener("pagehide", persistGrowth, { once: true });
+
+    readState().then((stored) => {
+      if (typeof stored.providerId === "string") {
+        state.preferredProviderId = stored.providerId;
+      }
+      resetGrowthIfStale(stored);
+      startTracking();
+      scheduleNextBurst();
+    });
+  }
+
+  boot();
+})();
