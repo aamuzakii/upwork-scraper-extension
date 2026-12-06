@@ -12,6 +12,12 @@
 // cached per page: with bursts at most every 5 minutes, that is a handful of
 // requests an hour.
 //
+// This deck needs external setup (run sql/anki-cards.sql, import a deck), so it
+// is the one deck that can legitimately be unavailable. It therefore never
+// throws: a failed load becomes an explanatory card, and the next burst retries.
+// A throw here would take the whole overlay down with it, because the overlay's
+// error path disables the sheet and the deck switcher lives inside it.
+//
 // CORS note: a content script's fetch is bound by the page's CORS rules, so
 // this relies on Supabase sending permissive CORS headers (it does). If that
 // ever changes, the request has to move into service-worker.js, which is exempt
@@ -49,7 +55,14 @@
     });
 
     if (!response.ok) {
-      throw new Error(`Supabase returned ${response.status}`);
+      // 404 is PostgREST's "no such table": the SQL in sql/anki-cards.sql has
+      // not been run against this project. Say so, because the bare status
+      // ("Supabase returned 404") sends people looking for a typo in the URL.
+      const hint =
+        response.status === 404
+          ? `table public.anki_cards missing — run sql/anki-cards.sql in Supabase`
+          : `Supabase returned ${response.status}`;
+      throw new Error(hint);
     }
 
     return response.json();
@@ -88,7 +101,20 @@
   let cursor = 0;
 
   async function nextCard() {
-    const rows = await loadCards();
+    let rows;
+    try {
+      rows = await loadCards();
+    } catch (error) {
+      // Never throw: the overlay's error path disables the whole sheet, which
+      // would also hide the deck switcher. Show the problem as a card instead,
+      // and let the next burst retry the load (the failed attempt is not cached).
+      console.warn("[anki] deck unavailable:", error.message);
+      return {
+        prompt: "Deck unavailable",
+        detail: `${error.message}. Fix the backend, then switch away and back — or reopen the sheet to retry.`,
+        meta: `Anki · ${DECK} · error`,
+      };
+    }
 
     if (rows.length === 0) {
       return {
