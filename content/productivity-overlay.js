@@ -2,14 +2,13 @@
 //
 // A bottom sheet that slides up from the bottom edge of the page. It exists to
 // break the doom-scroll loop: it takes a slice of the screen for ~30 seconds,
-// shows one card, and grows taller the further you scroll.
+// shows one card.
 //
 // Rules, in order of importance:
 //   1. It never blocks the page. The host spans the viewport but only the sheet
 //      itself accepts pointer events, and Escape always ends the current burst.
-//   2. It escalates with scrolling. Scroll distance is counted per day; every
-//      `growth.stepScrollPx` makes the sheet a little taller. Scroll enough and
-//      a burst opens on its own.
+//   2. It responds to scrolling. Scroll far enough and a burst opens on its
+//      own, sooner than the clock would open one.
 //   3. It stays out of the way of real work. A burst is postponed while you are
 //      typing, while the tab is hidden, and while a video is fullscreen.
 //
@@ -76,23 +75,16 @@
 
   const CONFIG = {
     // Layout: a full-width sheet anchored to the bottom edge.
-    sheetMinHeightPercent: 26, // one quarter of the viewport to start
-    sheetMaxHeightPercent: 62, // cap, so the page never becomes unusable
+    sheetHeightPercent: 26, // one quarter of the viewport, always
     // Timing.
     sessionDurationMs: 30_000, // how long one burst stays up
     intervalMs: 5 * 60_000, // gap between scheduled bursts
     firstDelayMs: 12_000, // delay before the first burst on a page
     typingDeferMs: 30_000, // wait this long if you are mid-sentence
-    // Doom-scroll punishment. Growth survives reloads and resets once a day.
-    growth: {
-      enabled: true,
-      stepScrollPx: 900, // one "step" of penalty
-      stepPercent: 3, // height added per step
-      resetPeriod: "daily", // "daily" | "never"
-    },
     // Open a burst on your own scrolling, not just on the clock.
     scrollTrigger: {
       enabled: true,
+      stepScrollPx: 900, // one "step" of scrolling
       steps: 3, // steps of scrolling that earn an immediate burst
       cooldownMs: 90_000, // never two scroll-triggered bursts in a row
     },
@@ -134,12 +126,9 @@
     shadow: null,
     showTimer: null,
     hideTimer: null,
-    persistTimer: null,
-    scrollAccum: 0, // total scroll for the day, drives growth
     scrollSinceBurst: 0, // scroll since the last burst, drives the trigger
     lastBurstAt: 0,
     lastScrollY: 0,
-    growthDate: null,
     refs: {},
   };
 
@@ -166,11 +155,6 @@
       flex: "0 0 auto",
     });
     return button;
-  }
-
-  function todayKey() {
-    const now = new Date();
-    return `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
   }
 
   // ---------- storage ----------
@@ -237,93 +221,26 @@
     return window.innerWidth < 260 || window.innerHeight < 240;
   }
 
-  // ---------- doom-scroll growth ----------
-
-  function steps() {
-    return Math.floor(state.scrollAccum / CONFIG.growth.stepScrollPx);
-  }
-
-  function heightPercent() {
-    if (!CONFIG.growth.enabled) return CONFIG.sheetMinHeightPercent;
-    const grown = CONFIG.sheetMinHeightPercent + steps() * CONFIG.growth.stepPercent;
-    return Math.min(CONFIG.sheetMaxHeightPercent, grown);
-  }
-
-  function applyHeight() {
-    const panel = state.refs.panel;
-    if (!panel) return;
-    panel.style.height = `${heightPercent()}%`;
-    panel.dataset.growthSteps = String(steps());
-  }
-
-  function schedulePersist() {
-    clearTimeout(state.persistTimer);
-    state.persistTimer = setTimeout(persistGrowth, 1_000);
-  }
-
-  function persistGrowth() {
-    writeState({
-      scrollAccum: state.scrollAccum,
-      growthDate: state.growthDate,
-    });
-  }
-
-  function resetGrowthIfStale(stored) {
-    const today = todayKey();
-
-    if (CONFIG.growth.resetPeriod !== "daily") {
-      state.scrollAccum = Number(stored.scrollAccum) || 0;
-      state.growthDate = stored.growthDate ?? today;
-      return;
-    }
-
-    // A different day, or a first run, starts the penalty over.
-    if (stored.growthDate !== today) {
-      state.scrollAccum = 0;
-      state.growthDate = today;
-      persistGrowth();
-      return;
-    }
-
-    state.scrollAccum = Number(stored.scrollAccum) || 0;
-    state.growthDate = today;
-  }
-
   function onScroll() {
     const y = window.scrollY || 0;
     const delta = Math.abs(y - state.lastScrollY);
     state.lastScrollY = y;
     if (delta <= 0) return;
 
-    // Midnight can pass in a long-lived tab; roll the counter over here too.
-    if (CONFIG.growth.resetPeriod === "daily" && state.growthDate !== todayKey()) {
-      state.scrollAccum = 0;
-      state.growthDate = todayKey();
-    }
-
-    state.scrollAccum += delta;
     state.scrollSinceBurst += delta;
-    applyHeight();
-    schedulePersist();
     maybeOpenOnScroll();
   }
 
   function maybeOpenOnScroll() {
-    const { enabled, steps: triggerSteps, cooldownMs } = CONFIG.scrollTrigger;
+    const { enabled, steps: triggerSteps, stepScrollPx, cooldownMs } =
+      CONFIG.scrollTrigger;
     if (!enabled || state.visible) return;
-    if (state.scrollSinceBurst < triggerSteps * CONFIG.growth.stepScrollPx) return;
+    if (state.scrollSinceBurst < triggerSteps * stepScrollPx) return;
     if (Date.now() - state.lastBurstAt < cooldownMs) return;
     if (document.hidden || isTyping() || isFullscreen() || isTooSmall()) return;
 
     state.scrollSinceBurst = 0;
     openOverlay({ manual: false });
-  }
-
-  function scrollStatLabel() {
-    if (!CONFIG.growth.enabled) return "";
-    const screens = Math.round(state.scrollAccum / 800);
-    if (screens < 1) return "";
-    return `${screens} screen${screens === 1 ? "" : "s"} scrolled today`;
   }
 
   // ---------- UI ----------
@@ -377,7 +294,7 @@
       right: "0",
       bottom: "0",
       width: "100%",
-      height: `${CONFIG.sheetMinHeightPercent}%`,
+      height: `${CONFIG.sheetHeightPercent}%`,
       boxSizing: "border-box",
       display: "flex",
       flexDirection: "column",
@@ -391,7 +308,7 @@
       pointerEvents: "auto",
       // Hidden state: parked below the viewport edge.
       transform: "translateY(101%)",
-      transition: "height 220ms ease-out, transform 260ms ease-out",
+      transition: "transform 260ms ease-out",
       willChange: "transform",
     });
     // While hidden the sheet must not be reachable from the keyboard or a
@@ -568,7 +485,6 @@
     // The registry may already have an active deck (it registers before any
     // UI exists), so paint from it now rather than trusting the defaults.
     syncToActiveProvider();
-    applyHeight();
     return true;
   }
 
@@ -624,7 +540,7 @@
   }
 
   function composeMeta(card) {
-    return [card?.meta, scrollStatLabel()].filter(Boolean).join(" · ");
+    return card?.meta ?? "";
   }
 
   const GRADE_TONES = {
@@ -811,7 +727,6 @@
     const { panel } = state.refs;
     panel.inert = false;
     panel.removeAttribute("aria-hidden");
-    applyHeight();
     // Next frame, so the transform transition actually runs.
     requestAnimationFrame(() => {
       panel.style.transform = "translateY(0)";
@@ -927,13 +842,6 @@
     isOpen: () => state.visible,
     getProviders: () => [...providers.keys()],
     getActiveProvider: () => state.activeProviderId,
-    getHeightPercent: heightPercent,
-    getScrollAccum: () => state.scrollAccum,
-    resetGrowth: () => {
-      state.scrollAccum = 0;
-      applyHeight();
-      persistGrowth();
-    },
     config: CONFIG,
   };
 
@@ -943,8 +851,7 @@
     state.lastScrollY = window.scrollY || 0;
     window.addEventListener("scroll", onScroll, { passive: true });
 
-    // Escape ends the current burst. It does not cancel the next one, and it
-    // does not reset the growth you have already earned by scrolling.
+    // Escape ends the current burst. It does not cancel the next one.
     document.addEventListener(
       "keydown",
       (event) => {
@@ -970,14 +877,10 @@
       if (!document.hidden) scheduleNextBurst();
     });
     window.addEventListener("focus", () => scheduleNextBurst());
-    // Persist growth before the tab goes away.
-    window.addEventListener("pagehide", persistGrowth, { once: true });
-
     readState().then((stored) => {
       if (typeof stored.providerId === "string") {
         state.preferredProviderId = stored.providerId;
       }
-      resetGrowthIfStale(stored);
       startTracking();
       scheduleNextBurst();
     });
