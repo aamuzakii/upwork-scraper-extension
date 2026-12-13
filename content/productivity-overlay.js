@@ -43,6 +43,16 @@
 // @property {string} [meta]  Small status line, e.g. "HSK 4 · 12/50".
 // @property {string} [revealLabel]  Primary button before reveal.
 // @property {string} [nextLabel]  Primary button after reveal.
+// @property {OverlayGrade[]} [grades]  If set, the card is graded on reveal
+//   instead of showing a single "Next": each button calls provider.grade().
+//   Decks that are just a shuffled list (HSK, quotes) leave this off and keep
+//   the plain reveal -> next flow.
+//
+// @typedef {Object} OverlayGrade
+// @property {string} id  Passed back to provider.grade(), e.g. "again".
+// @property {string} label  Button text, e.g. "Again".
+// @property {string} [hint]  Small second line, e.g. the interval it earns.
+// @property {string} [tone]  "bad" | "ok" | "good" | "great" tints the button.
 //
 // @typedef {Object} OverlayStyle
 // @property {string} [promptFont]  CSS `font` shorthand for the prompt.
@@ -56,6 +66,9 @@
 // @property {string} [title]  Shown in the panel header.
 // @property {OverlayStyle} [style]
 // @property {() => OverlayCard | Promise<OverlayCard>} next
+// @property {(gradeId: string) => void | Promise<void>} [grade]  Called when a
+//   graded card's button is pressed. The overlay does not wait for it before
+//   moving on, so a slow write never stalls the sheet.
 
 (() => {
   const GLOBAL_KEY = "productivityOverlay";
@@ -491,6 +504,21 @@
     });
     footer.append(meta, primary);
 
+    // Grade buttons live in their own row and are only built when a card
+    // carries `grades`. A plain deck (HSK, quotes) never sees this row.
+    const gradeRow = document.createElement("div");
+    gradeRow.className = "grades";
+    css(gradeRow, {
+      display: "none",
+      flex: "0 0 auto",
+      alignItems: "stretch",
+      gap: "8px",
+      width: "100%",
+    });
+    footer.append(gradeRow);
+    // Once grades are showing, the footer stacks: meta line, then buttons.
+    footer.style.flexWrap = "wrap";
+
     panel.append(header, body, footer);
 
     // Manual open affordance: it only opens. Escape is the way out of a burst.
@@ -534,6 +562,8 @@
       detail,
       meta,
       primary,
+      gradeRow,
+      footer,
     };
     // The registry may already have an active deck (it registers before any
     // UI exists), so paint from it now rather than trusting the defaults.
@@ -597,6 +627,89 @@
     return [card?.meta, scrollStatLabel()].filter(Boolean).join(" · ");
   }
 
+  const GRADE_TONES = {
+    bad: { background: "#7f1d1d", color: "#fee2e2" },
+    ok: { background: "#78350f", color: "#fef3c7" },
+    good: { background: "#14532d", color: "#dcfce7" },
+    great: { background: "#1e3a8a", color: "#dbeafe" },
+  };
+
+  // Build the grade buttons for a card. Each button labels itself with its
+  // grade and (optionally) the interval that grade would earn, then hands the
+  // id to the provider and advances as soon as the provider returns — the write
+  // itself is fire-and-forget, so a slow Supabase call cannot stall the sheet.
+  function renderGrades(card) {
+    const { gradeRow, primary } = state.refs;
+    if (!gradeRow) return;
+    gradeRow.textContent = "";
+
+    const grades = card?.grades;
+    if (!Array.isArray(grades) || grades.length === 0) {
+      gradeRow.style.display = "none";
+      primary.style.display = "";
+      return;
+    }
+
+    // Graded decks replace the single "Next": the grade *is* the advance.
+    primary.style.display = "none";
+    gradeRow.style.display = "flex";
+
+    for (const grade of grades) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `grade grade-${grade.tone ?? "good"}`;
+      css(button, {
+        flex: "1 1 0",
+        minWidth: "0",
+        padding: "8px 6px",
+        borderRadius: "8px",
+        border: "none",
+        cursor: "pointer",
+        fontWeight: "600",
+        lineHeight: "1.15",
+        textAlign: "center",
+        background: COLORS.surface,
+        color: COLORS.text,
+        ...(GRADE_TONES[grade.tone] ?? {}),
+      });
+
+      const label = document.createElement("span");
+      label.textContent = grade.label;
+      label.style.display = "block";
+      label.style.fontSize = "13px";
+      button.append(label);
+
+      if (grade.hint) {
+        const hint = document.createElement("span");
+        hint.textContent = grade.hint;
+        hint.style.display = "block";
+        hint.style.fontSize = "10px";
+        hint.style.opacity = "0.75";
+        hint.style.marginTop = "2px";
+        button.append(hint);
+      }
+
+      button.addEventListener("click", () => gradeCard(grade.id));
+      gradeRow.append(button);
+    }
+  }
+
+  function gradeCard(gradeId) {
+    const provider = providers.get(state.activeProviderId);
+    const card = state.card;
+    if (!provider || !card) return;
+
+    // Fire-and-forget the write, then move straight to the next card.
+    if (typeof provider.grade === "function") {
+      Promise.resolve()
+        .then(() => provider.grade(gradeId, card))
+        .catch((error) =>
+          console.warn("[overlay] grade() failed:", error)
+        );
+    }
+    renderCard();
+  }
+
   // ---------- card rendering ----------
 
   async function renderCard() {
@@ -609,6 +722,7 @@
       state.refs.meta.textContent =
         "Register one with productivityOverlay.registerProvider";
       state.refs.primary.disabled = true;
+      renderGrades(null);
       return;
     }
 
@@ -621,6 +735,7 @@
       console.error("[overlay] Provider failed to produce a card:", error);
       state.refs.meta.textContent = "Provider error — see console";
       state.refs.primary.disabled = true;
+      renderGrades(null);
       return;
     }
 
@@ -636,6 +751,9 @@
     state.refs.detail.style.display = "none";
     state.refs.primary.textContent = card?.revealLabel ?? "Reveal";
     state.refs.primary.disabled = !card?.answer && !card?.detail;
+
+    // Graded cards still start hidden; the buttons only appear on reveal.
+    renderGrades(null);
   }
 
   function revealAnswer() {
@@ -643,8 +761,13 @@
     state.answered = true;
     if (state.card.answer) state.refs.answer.style.display = "";
     if (state.card.detail) state.refs.detail.style.display = "";
-    state.refs.primary.textContent = state.card.nextLabel ?? "Next";
     state.refs.meta.textContent = composeMeta(state.card);
+
+    if (Array.isArray(state.card.grades) && state.card.grades.length > 0) {
+      renderGrades(state.card);
+    } else {
+      state.refs.primary.textContent = state.card.nextLabel ?? "Next";
+    }
   }
 
   // ---------- open / close ----------
@@ -778,6 +901,7 @@
       title: provider.title ?? provider.id,
       style: provider.style ?? {},
       next: provider.next,
+      grade: typeof provider.grade === "function" ? provider.grade : null,
     });
 
     // A stored preference wins; otherwise the first registration becomes active.
