@@ -397,18 +397,24 @@
 
     body.append(prompt, answer, detail);
 
+    // The footer holds the status line on its own row and the main button
+    // centred beneath it, so the button sits in the middle of the sheet where
+    // it is easiest to reach.
     const footer = document.createElement("footer");
     css(footer, {
       flex: "0 0 auto",
       display: "flex",
+      flexWrap: "wrap",
       alignItems: "center",
-      justifyContent: "space-between",
-      gap: "12px",
+      justifyContent: "center",
+      gap: "10px",
     });
 
     const meta = document.createElement("span");
     meta.className = "meta";
     css(meta, {
+      flex: "0 0 100%",
+      textAlign: "center",
       fontSize: "11px",
       color: COLORS.muted,
       overflow: "hidden",
@@ -417,6 +423,13 @@
     });
 
     const primary = makeButton("Reveal");
+    // Larger than the default button: this is the one control the sheet is
+    // used by, so it gets a wide, easy-to-hit target in the centre.
+    css(primary, {
+      padding: "14px 40px",
+      fontSize: "17px",
+      borderRadius: "10px",
+    });
     primary.addEventListener("click", () => {
       if (state.answered) renderCard();
       else revealAnswer();
