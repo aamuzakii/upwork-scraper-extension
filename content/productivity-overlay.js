@@ -75,7 +75,7 @@
 
   const CONFIG = {
     // Layout: a full-width sheet anchored to the bottom edge.
-    sheetHeightPercent: 26, // one quarter of the viewport, always
+    sheetHeightPercent: 33, // a third of the viewport, always
     // Hostname suffixes where the overlay must never open.
     disabledHosts: [],
     storageKey: "productivityOverlay",
