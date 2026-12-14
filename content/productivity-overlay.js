@@ -22,8 +22,8 @@
 // touching this one.
 //
 //   productivityOverlay.registerProvider({
-//     id: "hsk4",
-//     title: "Chinese · HSK 4",          // also the deck-switch button label
+//     id: "hsk5",
+//     title: "Chinese · HSK 5",          // also the deck-switch button label
 //     style: { promptFont: "...", ... }, // optional rendering hints
 //     next: () => ({ prompt, answer, detail, meta }), // may return a promise
 //   });
@@ -39,7 +39,7 @@
 // @property {string} prompt  Always-visible text, e.g. the character.
 // @property {string} [answer]  Revealed on click, e.g. pinyin or who said it.
 // @property {string} [detail]  Revealed with the answer, e.g. the meaning.
-// @property {string} [meta]  Small status line, e.g. "HSK 4 · 12/50".
+// @property {string} [meta]  Small status line, e.g. "HSK 5 · 12/50".
 // @property {string} [revealLabel]  Primary button before reveal.
 // @property {string} [nextLabel]  Primary button after reveal.
 // @property {OverlayGrade[]} [grades]  If set, the card is graded on reveal

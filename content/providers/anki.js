@@ -33,8 +33,8 @@
   const SUPABASE_URL = "https://gxilidqhjdtnsnvuxjse.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_brZJLfUERmGBgXyyrL_tzQ_XqBbtnMj";
 
-  // Which imported deck to study. Must match the `deck` value of the rows.
-  const DECK = "HSK 4";
+  // Which cards to study. Must match the `deck` value of the rows in Supabase.
+  const DECK = "Anki";
 
   const COLUMNS = [
     "id",

@@ -43,6 +43,6 @@ create policy "anon update anki cards"
 -- Handy when filling cards by hand: the next cards that will come up.
 --   select id, front, due_at, state, interval_days
 --   from anki_cards
---   where deck = 'HSK 4'
+--   where deck = 'Anki'
 --   order by due_at nulls first
 --   limit 20;
