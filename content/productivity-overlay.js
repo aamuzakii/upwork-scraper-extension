@@ -1,16 +1,16 @@
 // Productivity overlay.
 //
 // A bottom sheet that slides up from the bottom edge of the page. It exists to
-// break the doom-scroll loop: it takes a slice of the screen for ~30 seconds,
-// shows one card.
+// break the doom-scroll loop: it takes a slice of the screen and shows one
+// card.
 //
 // Rules, in order of importance:
 //   1. It never blocks the page. The host spans the viewport but only the sheet
-//      itself accepts pointer events, and Escape always ends the current burst.
-//   2. It responds to scrolling. Scroll far enough and a burst opens on its
-//      own, sooner than the clock would open one.
-//   3. It stays out of the way of real work. A burst is postponed while you are
-//      typing, while the tab is hidden, and while a video is fullscreen.
+//      itself accepts pointer events.
+//   2. It is always on. The sheet is up from the moment a page loads and stays
+//      up: there is no schedule and nothing closes it.
+//   3. It gives way to real work. The sheet is hidden while a video is
+//      fullscreen and on windows too small to hold it.
 //
 // ---------------------------------------------------------------------------
 // Decks (content is pluggable)
@@ -76,19 +76,7 @@
   const CONFIG = {
     // Layout: a full-width sheet anchored to the bottom edge.
     sheetHeightPercent: 26, // one quarter of the viewport, always
-    // Timing.
-    sessionDurationMs: 30_000, // how long one burst stays up
-    intervalMs: 5 * 60_000, // gap between scheduled bursts
-    firstDelayMs: 12_000, // delay before the first burst on a page
-    typingDeferMs: 30_000, // wait this long if you are mid-sentence
-    // Open a burst on your own scrolling, not just on the clock.
-    scrollTrigger: {
-      enabled: true,
-      stepScrollPx: 900, // one "step" of scrolling
-      steps: 3, // steps of scrolling that earn an immediate burst
-      cooldownMs: 90_000, // never two scroll-triggered bursts in a row
-    },
-    // Hostname suffixes where the overlay must never open on its own.
+    // Hostname suffixes where the overlay must never open.
     disabledHosts: [],
     storageKey: "productivityOverlay",
     hostId: "productivity-overlay-host",
@@ -120,17 +108,14 @@
     activeProviderId: null,
     preferredProviderId: null,
     visible: false,
-    pinned: false, // a blocker replaced the page with this overlay
+    // "sheet" is the usual bottom sheet; "pinned" is the full-page version a
+    // blocker puts in place of a feed.
+    mode: null,
     answered: false,
     pinnedLinks: null, // shown in the footer while pinned, e.g. a reading link
     card: null,
     host: null,
     shadow: null,
-    showTimer: null,
-    hideTimer: null,
-    scrollSinceBurst: 0, // scroll since the last burst, drives the trigger
-    lastBurstAt: 0,
-    lastScrollY: 0,
     refs: {},
   };
 
@@ -161,8 +146,7 @@
 
   // ---------- storage ----------
 
-  // chrome.storage.local is shared by every tab, which is what makes the
-  // schedule global: one burst every `intervalMs`, not one burst per tab.
+  // Only the chosen deck is remembered, across pages and reloads.
   function hasExtensionStorage() {
     return Boolean(globalThis.chrome?.storage?.local);
   }
@@ -208,41 +192,12 @@
     );
   }
 
-  function isTyping() {
-    const element = document.activeElement;
-    if (!element) return false;
-    if (element.isContentEditable) return true;
-    return ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName);
-  }
-
   function isFullscreen() {
     return Boolean(document.fullscreenElement);
   }
 
   function isTooSmall() {
     return window.innerWidth < 260 || window.innerHeight < 240;
-  }
-
-  function onScroll() {
-    const y = window.scrollY || 0;
-    const delta = Math.abs(y - state.lastScrollY);
-    state.lastScrollY = y;
-    if (delta <= 0) return;
-
-    state.scrollSinceBurst += delta;
-    maybeOpenOnScroll();
-  }
-
-  function maybeOpenOnScroll() {
-    const { enabled, steps: triggerSteps, stepScrollPx, cooldownMs } =
-      CONFIG.scrollTrigger;
-    if (!enabled || state.pinned || state.visible) return;
-    if (state.scrollSinceBurst < triggerSteps * stepScrollPx) return;
-    if (Date.now() - state.lastBurstAt < cooldownMs) return;
-    if (document.hidden || isTyping() || isFullscreen() || isTooSmall()) return;
-
-    state.scrollSinceBurst = 0;
-    openOverlay({ manual: false });
   }
 
   // ---------- UI ----------
@@ -490,7 +445,7 @@
       boxShadow: "0 -2px 10px rgba(0, 0, 0, 0.5)",
       opacity: "1",
     });
-    handle.addEventListener("click", () => openOverlay({ manual: true }));
+    handle.addEventListener("click", showSheet);
 
     shadow.append(panel, handle);
     root.appendChild(host);
@@ -734,14 +689,9 @@
     setActiveProvider(nextId);
   }
 
-  function claimBurstSlot() {
-    // Written before showing so other tabs skip this burst.
-    return writeState({ nextShowAt: Date.now() + CONFIG.intervalMs });
-  }
-
-  function openOverlay(options = {}) {
-    if (isTooSmall() || isFullscreen()) return;
+  function showSheet() {
     if (!ensureUi()) return;
+    if (state.visible) return;
 
     if (!state.activeProviderId) {
       const first = providers.keys().next();
@@ -749,8 +699,6 @@
     }
 
     state.visible = true;
-    state.lastBurstAt = Date.now();
-    state.scrollSinceBurst = 0;
 
     const { panel } = state.refs;
     panel.inert = false;
@@ -761,26 +709,36 @@
       positionHandle();
     });
     renderCard();
+  }
 
-    if (options.manual !== true) claimBurstSlot();
+  function hideSheet() {
+    if (!state.visible) return;
+    state.visible = false;
 
-    clearTimeout(state.hideTimer);
-    // A pinned sheet stays up: there is no feed underneath to get back to.
-    if (!state.pinned) {
-      state.hideTimer = setTimeout(() => endBurst(), CONFIG.sessionDurationMs);
+    const { panel } = state.refs;
+    if (panel) {
+      panel.style.transform = "translateY(101%)";
+      panel.inert = true;
+      panel.setAttribute("aria-hidden", "true");
     }
+    // Hand focus back to the page if the sheet had it.
+    if (state.shadow?.activeElement) state.shadow.activeElement.blur();
+    positionHandle();
+  }
+
+  // Nothing closes the sheet on purpose. This only covers a fullscreen video
+  // or a window too small to hold it, and it comes back by itself afterwards.
+  function syncWithEnvironment() {
+    if (state.mode !== "sheet") return;
+    if (isFullscreen() || isTooSmall() || document.hidden) hideSheet();
+    else showSheet();
   }
 
   // Called by a site blocker that has replaced its page. The sheet becomes the
-  // page: it fills the viewport, opens now, stays open, and the scheduled
-  // bursts stop, since there is nothing left to interrupt.
+  // page: it fills the viewport, shows now, and stays up.
   function pin(options = {}) {
-    if (state.pinned) {
-      openOverlay({ manual: true });
-      return;
-    }
-    state.pinned = true;
-    clearTimeout(state.showTimer);
+    if (state.mode === "pinned") return;
+    state.mode = "pinned";
     if (!ensureUi()) return;
 
     // There is no page behind the sheet, so the sheet is the page: fill the
@@ -795,88 +753,7 @@
     const links = Array.isArray(options.links) ? options.links : [];
     if (links.length > 0) renderPinnedLinks(links);
 
-    openOverlay({ manual: true });
-  }
-
-  function renderPinnedLinks(links) {
-    const row = state.refs.linkRow;
-    if (!row) return;
-    row.textContent = "";
-    css(row, { display: "block" });
-    for (const link of links) {
-      if (!link?.url) continue;
-      const anchor = document.createElement("a");
-      anchor.href = link.url;
-      anchor.target = "_blank";
-      anchor.rel = "noopener";
-      anchor.textContent = link.label ?? link.url;
-      css(anchor, {
-        color: COLORS.muted,
-        textDecoration: "underline",
-      });
-      row.append(anchor);
-    }
-  }
-
-  function endBurst() {
-    if (!state.visible) return;
-    state.visible = false;
-    clearTimeout(state.hideTimer);
-    const { panel } = state.refs;
-    if (panel) {
-      panel.style.transform = "translateY(101%)";
-      panel.inert = true;
-      panel.setAttribute("aria-hidden", "true");
-    }
-    // Hand focus back to the page if the sheet had it, or Escape leaves focus
-    // trapped on a button that has just slid off-screen.
-    if (state.shadow?.activeElement) state.shadow.activeElement.blur();
-    positionHandle();
-    scheduleNextBurst();
-  }
-
-  function scheduleNextBurst() {
-    clearTimeout(state.showTimer);
-    runSchedule();
-  }
-
-  // ---------- schedule ----------
-
-  async function runSchedule() {
-    // A burst is on screen; its hide timer owns the flow.
-    if (state.visible) return;
-
-    if (document.hidden) {
-      // Wait for the tab to come back rather than burning timers in the dark.
-      state.showTimer = setTimeout(runSchedule, CONFIG.typingDeferMs);
-      return;
-    }
-
-    if (state.pinned) return;
-
-    const stored = await readState();
-    const now = Date.now();
-    let nextShowAt = Number(stored.nextShowAt);
-
-    if (!Number.isFinite(nextShowAt) || nextShowAt <= 0) {
-      nextShowAt = now + CONFIG.firstDelayMs;
-      await writeState({ nextShowAt });
-    }
-
-    const remaining = nextShowAt - now;
-    if (remaining > 0) {
-      clearTimeout(state.showTimer);
-      state.showTimer = setTimeout(runSchedule, Math.min(remaining, 2 ** 31 - 1));
-      return;
-    }
-
-    if (isTyping() || isFullscreen() || isTooSmall()) {
-      state.showTimer = setTimeout(runSchedule, CONFIG.typingDeferMs);
-      return;
-    }
-
-    await claimBurstSlot();
-    openOverlay({ manual: false });
+    showSheet();
   }
 
   // ---------- provider registry ----------
@@ -917,10 +794,10 @@
       setActiveProvider(id);
     },
     cycleProvider,
-    open: () => openOverlay({ manual: true }),
+    open: showSheet,
+    close: hideSheet, // not wired to any button
     pin,
-    isPinned: () => state.pinned,
-    close: endBurst, // for tests and conflicts; not wired to any button
+    isPinned: () => state.mode === "pinned",
     isOpen: () => state.visible,
     getProviders: () => [...providers.keys()],
     getActiveProvider: () => state.activeProviderId,
@@ -929,45 +806,20 @@
 
   // ---------- boot ----------
 
-  function startTracking() {
-    state.lastScrollY = window.scrollY || 0;
-    window.addEventListener("scroll", onScroll, { passive: true });
-
-    // Escape ends the current burst. It does not cancel the next one.
-    document.addEventListener(
-      "keydown",
-      (event) => {
-        if (event.key !== "Escape" || !state.visible) return;
-        // On a page a blocker replaced, the card is all there is, so there is
-        // nothing to close it in favour of.
-        if (state.pinned) return;
-        state.scrollSinceBurst = 0;
-        endBurst();
-        claimBurstSlot();
-      },
-      true
-    );
-
-    // A fullscreen video should not get a card over the credits.
-    document.addEventListener("fullscreenchange", () => {
-      if (isFullscreen()) endBurst();
-    });
-  }
-
   function boot() {
     if (isDisabledHost()) return;
+    state.mode = "sheet";
 
-    // Registered before any await so no event is missed.
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) scheduleNextBurst();
-    });
-    window.addEventListener("focus", () => scheduleNextBurst());
+    // Give way to a fullscreen video or a tiny window, and come back after.
+    document.addEventListener("fullscreenchange", syncWithEnvironment);
+    window.addEventListener("resize", syncWithEnvironment);
+    document.addEventListener("visibilitychange", syncWithEnvironment);
+
     readState().then((stored) => {
       if (typeof stored.providerId === "string") {
         state.preferredProviderId = stored.providerId;
       }
-      startTracking();
-      scheduleNextBurst();
+      showSheet();
     });
   }
 
