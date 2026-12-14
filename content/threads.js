@@ -40,71 +40,13 @@ async function isThreadsAllowed() {
   return flags[0]?.enabled === true;
 }
 
-async function claimThreadsSession() {
-  const response = await fetch(
-    new URL("/rest/v1/rpc/claim_threads_session", SUPABASE_URL),
-    {
-      method: "POST",
-      headers: {
-        apikey: SUPABASE_PUBLISHABLE_KEY,
-        Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: "{}",
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error(`Supabase returned ${response.status}`);
-  }
-
-  const state = await response.json();
-  return state[0];
-}
-
-async function enforceThreadsPolicy() {
-  if (!(await isThreadsAllowed())) {
-    blockThreads();
-    return null;
-  }
-
-  const session = await claimThreadsSession();
-  if (session?.allowed !== true) {
-    blockThreads();
-    return null;
-  }
-
-  allowThreads();
-  return session;
-}
-
-function scheduleSessionExpiryCheck(session) {
-  const sessionEndsAt = Date.parse(session.session_ends_at);
-  if (!Number.isFinite(sessionEndsAt)) {
-    throw new Error("Threads session response has no valid expiry time");
-  }
-
-  window.setTimeout(() => {
-    enforceThreadsPolicy()
-      .then((nextSession) => {
-        if (nextSession) scheduleSessionExpiryCheck(nextSession);
-      })
-      .catch((error) => {
-        console.error("[Threads] Session check failed; keeping Threads blocked.", error);
-        blockThreads();
-      });
-  }, Math.max(0, sessionEndsAt - Date.now()) + 50);
-}
-
-// Keep Threads hidden until both the remote access flag and shared session
-// policy permit it. The RPC owns all timing so every device sees one session.
+// Threads is shown or hidden by the threads_access flag alone. If the flag
+// is missing or the Supabase request fails, the site stays hidden.
 blockThreads();
 
-enforceThreadsPolicy()
-  .then((session) => {
-    if (session) {
-      scheduleSessionExpiryCheck(session);
-    }
+isThreadsAllowed()
+  .then((allowed) => {
+    if (allowed) allowThreads();
   })
   .catch((error) => {
     console.error("[Threads] Access check failed; keeping Threads blocked.", error);

@@ -28,8 +28,9 @@ Run `yarn upload` to copy the most recently created `.xpi` in
 
 ## Threads productivity flag
 
-Threads is hidden by default. It is shown only when Supabase has an enabled
-`threads_access` flag. Create the table and row once in the Supabase SQL editor:
+Threads is hidden by default. The `threads_access` flag in Supabase is the
+only thing that decides: enabled means Threads is shown, anything else means it
+is hidden. Create the table and row once in the Supabase SQL editor:
 
 ```sql
 create table public.extension_flags (
@@ -51,14 +52,6 @@ on conflict (key) do nothing;
 
 Toggle `enabled` to `true` to permit Threads. If the flag is missing or the
 Supabase request fails, the site remains hidden.
-
-## Threads session limit
-
-This personal extension uses one shared server-side Threads session: 15 minutes
-of access followed by a 30-minute cooldown. Run
-[`sql/threads-session-policy.sql`](sql/threads-session-policy.sql) once in the
-Supabase SQL editor. Because there is a single database row, all of your
-devices share the same session and cooldown automatically.
 
 ## Rumah123 hydration timing
 
