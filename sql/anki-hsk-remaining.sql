@@ -1,0 +1,122 @@
+-- The rest of the old built-in HSK decks, moved into the Anki deck.
+--
+-- content/providers/hsk4.js, hsk5.js and hsk6.js used to hold 50 hardcoded words
+-- each. sql/anki-hsk-starter.sql loaded 25 words of HSK 5 and 25 of HSK 6; this
+-- file loads the remaining 100: all 50 of HSK 4, the other
+-- 25 of HSK 5 and the other 25 of HSK 6. Each card is stored the way
+-- those decks showed it: hanzi on the front, pinyin on the back, and
+-- "part of speech · English" in extra.
+--
+-- Run this once in the Supabase SQL editor, after sql/anki-cards.sql. It skips
+-- a word that is already in the deck, so running it again adds nothing.
+-- 'state', 'due_at' and the other scheduling columns take their defaults, so
+-- every card starts out new and due.
+
+insert into public.anki_cards (deck, front, back, extra, tags, media)
+select v.deck, v.front, v.back, v.extra, v.tags, v.media
+from (values
+  ('Anki', '得', 'dé · děi · de', 'v. / part. · to obtain | must | (complement particle)', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '死', 'sǐ', 'v. · to die; dead; fixed; extremely', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '干', 'gàn · gān', 'v. / adj. · to work; to do | dry; to concern', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '而', 'ér', 'conj. · and; but; yet; while', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '等', 'děng', 'v. / part. · to wait; rank; equal; etc.', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '当', 'dāng · dàng', 'v. / adj. · should; to act as; to manage | appropriate; to pawn', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '所有', 'suǒyǒu', 'adj. / v. · all; to have; to possess', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '也许', 'yěxǔ', 'adv. · perhaps; probably; maybe', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '行', 'xíng · háng', 'v. / n. · to walk; OK; will do | row; a firm', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '不过', 'búguò', 'conj. · only; merely; but; however', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '发生', 'fāshēng', 'v. · to happen; to occur; to take place', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '一切', 'yíqiè', 'pron. · all; every; everything', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '抱', 'bào', 'v. · to hold; to hug; to cradle in one''s arms', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '抱歉', 'bàoqiàn', 'adj. · to be sorry; to feel apologetic', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '感觉', 'gǎnjué', 'v. / n. · to feel; to become aware of; feeling', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '肯定', 'kěndìng', 'adj. / v. · sure; definite; to affirm', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '棒', 'bàng', 'n. / adj. · stick; club; excellent; great', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '以', 'yǐ', 'prep. · to use; according to; so as to; by', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '以为', 'yǐwéi', 'v. · to think (mistakenly); to believe', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '掉', 'diào', 'v. · to drop; to fall; to lose', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '生活', 'shēnghuó', 'n. / v. · life; livelihood; to live', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '之', 'zhī', 'part. · of (literary 的); him, her, it', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '任何', 'rènhé', 'pron. · any; whatever; whichever', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '与', 'yǔ · yù', 'conj. / prep. · and; with; to give | to participate', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '弄', 'nòng', 'v. · to do; to manage; to handle; to make', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '却', 'què', 'adv. · but; yet; however', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '继续', 'jìxù', 'v. · to continue; to go on; to proceed', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '够', 'gòu', 'adj. / v. · enough; to reach; to be sufficient', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '父亲', 'fùqin', 'n. · father', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '完全', 'wánquán', 'adj. / adv. · complete; whole; totally', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '可是', 'kěshì', 'conj. · but; however', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '谈', 'tán', 'v. · to talk; to chat; to discuss', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '好像', 'hǎoxiàng', 'adv. / v. · as if; to seem to be', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '警察', 'jǐngchá', 'n. · police; police officer', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '场', 'chǎng · cháng', 'n. / mw. · place; field | (mw for events, games)', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '刚', 'gāng', 'adv. / adj. · just (did); only a moment ago; firm', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '呀', 'ya · yā', 'part. · ah; oh; (variant of 啊 after a, e, i, o, ü)', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '情况', 'qíngkuàng', 'n. · circumstances; state of affairs; situation', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '只要', 'zhǐyào', 'conj. · so long as; provided that; if only', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '份', 'fèn', 'mw. · part; portion; (mw for documents, jobs, shares)', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '底', 'dǐ', 'n. · bottom; base; background', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '到底', 'dàodǐ', 'adv. · after all; in the end (in questions)', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '成为', 'chéngwéi', 'v. · to become; to turn into', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '永远', 'yǒngyuǎn', 'adv. / adj. · forever; eternal; always', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '安全', 'ānquán', 'adj. / n. · safe; safety; secure; security', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '留', 'liú', 'v. · to leave behind; to retain; to stay', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '计划', 'jìhuà', 'n. / v. · plan; project; to plan', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '俩', 'liǎ', 'num. · (colloquial) two (people); the two of us', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '停', 'tíng', 'v. · to stop; to halt; to park (a car)', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '感谢', 'gǎnxiè', 'v. · to thank; to be grateful', array['hsk','hsk-4']::text[], array[]::text[]),
+  ('Anki', '失去', 'shīqù', 'v. · to lose (time, an opportunity, work)', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '派', 'pài', 'v. / mw. · to dispatch; to send; (mw for groups, schools of thought)', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '靠', 'kào', 'v. / prep. · to depend on; to lean on; near; to trust', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '作为', 'zuòwéi', 'v. / prep. / n. · to regard as; to act as; action; deed', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '曾经', 'céngjīng', 'adv. · once; previously (something that happened before)', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '总统', 'zǒngtǒng', 'n. · president (of a country)', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '伤害', 'shānghài', 'v. · to injure; to harm; to wound', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '控制', 'kòngzhì', 'v. · to control', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '首', 'shǒu', 'n. / mw. · head; chief; first; (mw for poems and songs)', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '偷', 'tōu', 'v. · to steal; to pilfer', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '哈', 'hā', 'interj. / v. · ha (sound of laughter); to exhale', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '糟糕', 'zāogāo', 'adj. · terrible; too bad; what a mess', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '保持', 'bǎochí', 'v. · to keep; to maintain; to hold', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '证据', 'zhèngjù', 'n. · evidence; proof; testimony', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '事实', 'shìshí', 'n. · fact; in fact', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '家庭', 'jiātíng', 'n. · family; household', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '装', 'zhuāng', 'v. / n. · to load; to pack; to pretend; to install; clothing', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '秘密', 'mìmì', 'n. / adj. · a secret; confidential', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '直', 'zhí', 'adj. / adv. · straight; vertical; frank; directly; continuously', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '简直', 'jiǎnzhí', 'adv. · simply; at all', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '的确', 'díquè', 'adv. · really; indeed', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '血', 'xuè · xiě', 'n. · blood', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '方', 'fāng', 'n. / adj. · square; direction; side', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '方式', 'fāngshì', 'n. · way; manner; style; fashion', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '瞧', 'qiáo', 'v. · to look at; to see (colloquial)', array['hsk','hsk-5']::text[], array[]::text[]),
+  ('Anki', '意识', 'yìshi', 'n. / v. · realize; consciousness; awareness; sense', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '线索', 'xiànsuǒ', 'n. · clue; trail; thread (of a story)', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '砸', 'zá', 'v. · to smash; to pound; to break; fail', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '失踪', 'shī zōng', 'v. · be missing; be unaccounted for', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '真相', 'zhēnxiàng', 'n. · the actual facts; reality', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '恐怖', 'kǒngbù', 'adj. / n. · afraid; terror', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '性感', 'xìnggǎn', 'adj. / n. · sex appeal; sexy; sexuality', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '意味着', 'yìwèizhe', 'v. · signify; to mean; imply', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '交易', 'jiāoyì', 'n. · business transaction; deal; trade', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '恶心', 'ěxin', 'adj. · disgusting; nauseous | bad habit; vice', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '舞蹈', 'wǔdǎo', 'n. · dance; dancing', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '副', 'fù', 'pref. / mw. · deputy; assistant; vice- | measure word for pairs', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '事件', 'shìjiàn', 'n. · event; happening; incident', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '攻击', 'gōngjī', 'v. / n. · to attack; accuse; to charge', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '试图', 'shìtú', 'v. · to try; to attempt', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '淘汰', 'táotài', 'v. · to eliminate; to weed out', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '子弹', 'zǐdàn', 'n. · bullet; cartridge', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '毒品', 'dúpǐn', 'n. · drugs; narcotics; poison', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '袭击', 'xíjī', 'v. / n. · surprise attack; to raid', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '灵魂', 'línghún', 'n. · soul; spirit; conscience', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '爆炸', 'bàozhà', 'v. / n. · explode; explosion; blow up', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '玩意儿', 'wányìr', 'n. · thing; toy; gadget', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '盯', 'dīng', 'v. · to stare; to gaze', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '愚蠢', 'yúchǔn', 'adj. · silly; stupid', array['hsk','hsk-6']::text[], array[]::text[]),
+  ('Anki', '跟踪', 'gēnzōng', 'v. · to follow; to tail; to shadow', array['hsk','hsk-6']::text[], array[]::text[])
+) as v(deck, front, back, extra, tags, media)
+where not exists (
+  select 1 from public.anki_cards a
+  where a.deck = v.deck and a.front = v.front
+);
