@@ -45,9 +45,10 @@
       ],
       "js": [
         "content/productivity-overlay.js",
-        "content/providers/hsk4.js",
         "content/providers/hsk5.js",
-        "content/providers/anki.js"
+        "content/providers/hsk6.js",
+        "content/providers/anki.js",
+        "content/focus-page.js"
       ],
       "run_at": "document_idle",
       "all_frames": false

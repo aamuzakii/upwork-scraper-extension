@@ -120,6 +120,7 @@
     activeProviderId: null,
     preferredProviderId: null,
     visible: false,
+    pinned: false, // a blocker replaced the page with this overlay
     answered: false,
     card: null,
     host: null,
@@ -234,7 +235,7 @@
   function maybeOpenOnScroll() {
     const { enabled, steps: triggerSteps, stepScrollPx, cooldownMs } =
       CONFIG.scrollTrigger;
-    if (!enabled || state.visible) return;
+    if (!enabled || state.pinned || state.visible) return;
     if (state.scrollSinceBurst < triggerSteps * stepScrollPx) return;
     if (Date.now() - state.lastBurstAt < cooldownMs) return;
     if (document.hidden || isTyping() || isFullscreen() || isTooSmall()) return;
@@ -737,7 +738,30 @@
     if (options.manual !== true) claimBurstSlot();
 
     clearTimeout(state.hideTimer);
-    state.hideTimer = setTimeout(() => endBurst(), CONFIG.sessionDurationMs);
+    // A pinned sheet stays up: there is no feed underneath to get back to.
+    if (!state.pinned) {
+      state.hideTimer = setTimeout(() => endBurst(), CONFIG.sessionDurationMs);
+    }
+  }
+
+  // Called by a site blocker after it has replaced the page with a backdrop.
+  // The sheet becomes the page's content: it opens now, stays open, and the
+  // scheduled bursts stop, since there is nothing left to interrupt.
+  function pin() {
+    if (state.pinned) {
+      openOverlay({ manual: true });
+      return;
+    }
+    state.pinned = true;
+    clearTimeout(state.showTimer);
+    if (!ensureUi()) return;
+    // The page behind the sheet is gone, so the host must catch clicks
+    // everywhere: otherwise a click beside the sheet falls through to the
+    // empty document and the site's own keyboard shortcuts still fire.
+    css(state.host, { pointerEvents: "auto" });
+    // No page left to open it from, so the little "Study" tab has no use.
+    state.refs.handle.style.display = "none";
+    openOverlay({ manual: true });
   }
 
   function endBurst() {
@@ -773,6 +797,8 @@
       state.showTimer = setTimeout(runSchedule, CONFIG.typingDeferMs);
       return;
     }
+
+    if (state.pinned) return;
 
     const stored = await readState();
     const now = Date.now();
@@ -838,6 +864,8 @@
     },
     cycleProvider,
     open: () => openOverlay({ manual: true }),
+    pin,
+    isPinned: () => state.pinned,
     close: endBurst, // for tests and conflicts; not wired to any button
     isOpen: () => state.visible,
     getProviders: () => [...providers.keys()],
@@ -857,8 +885,14 @@
       (event) => {
         if (event.key !== "Escape" || !state.visible) return;
         state.scrollSinceBurst = 0;
-        endBurst();
-        claimBurstSlot();
+        // On a pinned page the sheet is the content, so Escape only folds it
+        // down and the "Study now" button brings it back. Elsewhere a burst
+        // ends and claims the next slot in the schedule.
+        if (state.pinned) endBurst();
+        else {
+          endBurst();
+          claimBurstSlot();
+        }
       },
       true
     );

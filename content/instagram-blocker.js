@@ -1,38 +1,56 @@
 (() => {
   "use strict";
 
-  // Only block the home feed (root path "/"). Everything else (profiles,
-  // explore, reels, direct, stories) stays available.
+  // Replace the home feed (root path "/") with a study page. Everything else
+  // (profiles, explore, reels, direct, stories) stays available.
+  //
+  // The feed is not merely blocked: the page becomes the productivity overlay,
+  // so what is on offer in its place is a flashcard deck. See
+  // content/focus-page.js, which paints the page once the overlay has loaded.
 
-  const BLOCKED_MESSAGE =
-    "The feed is blocked to keep you focused.\n\n" +
-    "You can still view profiles, explore, reels, and everything else.";
+  const MESSAGE =
+    "The feed is off, but the urge for something interesting is real.\n\n" +
+    "Take it out on a few flashcards instead.";
 
   function isFeed(path) {
     return path === "/" || path === "";
   }
 
-  function blockPage() {
-    document.documentElement.innerHTML =
-      '<body style="margin:0;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;background:#000;color:#fafafa">' +
-      '<div style="text-align:center;max-width:420px;padding:32px">' +
-      '<div style="font-size:56px;margin-bottom:16px">⛔</div>' +
-      '<h1 style="font-size:24px;margin:0 0 12px">Blocked</h1>' +
-      '<p style="font-size:15px;line-height:1.5;color:#a8a8a8;white-space:pre-line">' +
-      BLOCKED_MESSAGE +
-      "</p>" +
-      "</div></body>";
+  let replaced = false;
+
+  function replacePage() {
+    // Painted once. The re-assert loop below must not wipe the page again, or
+    // it would take the overlay's sheet with it.
+    if (replaced) return;
+    replaced = true;
+
+    // Clear the document now, at document_start, so no feed ever renders.
+    document.documentElement.innerHTML = "";
+    // content/focus-page.js is injected alongside the overlay at
+    // document_idle, which is after this script runs; wait for it.
+    const paint = () => {
+      const page = globalThis.productivityOverlayFocusPage;
+      if (!page) return false;
+      page.show({
+        title: "Instagram feed",
+        message: MESSAGE,
+        accent: "#38bdf8",
+      });
+      return true;
+    };
+    if (!paint()) {
+      let tries = 0;
+      const timer = setInterval(() => {
+        if (paint() || tries >= 40) clearInterval(timer);
+        tries += 1;
+      }, 250);
+    }
   }
 
   function handleNavigation() {
-    const path = location.pathname;
-
-    if (!isFeed(path)) {
-      // Allowed: anything that isn't the home feed.
-      return;
-    }
-
-    blockPage();
+    if (!isFeed(location.pathname)) return; // allowed: not the home feed
+    if (replaced) return;
+    replacePage();
   }
 
   handleNavigation();
@@ -40,7 +58,12 @@
   window.addEventListener("popstate", handleNavigation);
   window.addEventListener("hashchange", handleNavigation);
 
-  // Re-assert in case Instagram renders client-side.
-  let interval = setInterval(handleNavigation, 1500);
+  // Instagram is a single-page app: navigating away and back to "/" must
+  // replace the page again. The periodic check is what catches that, since
+  // the site may not fire a history event.
+  let interval = setInterval(() => {
+    if (isFeed(location.pathname)) handleNavigation();
+    else replaced = false;
+  }, 1500);
   window.addEventListener("beforeunload", () => clearInterval(interval));
 })();

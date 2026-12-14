@@ -23,10 +23,11 @@
     (p) => p === "/home.php",
   ];
 
-  const BLOCKED_MESSAGE =
-    "This page is blocked to keep you focused.\n\n" +
-    "You can still use Marketplace and Groups.";
+  const MESSAGE =
+    "The feed is off, but the urge for something interesting is real.\n\n" +
+    "Take it out on a few flashcards instead.";
 
+  // The old blocked page had a button for this reading; it is kept as a link.
   const REDIRECT_URL =
     "https://ilmiyyah.com/halaqah-silsilah-ilmiyah/belajar-tauhid";
 
@@ -34,33 +35,42 @@
     return BLOCKED.some((fn) => fn(path));
   }
 
-  function redirectToMarketplace() {
-    location.replace(REDIRECT_URL);
+  let replaced = false;
+
+  function replacePage() {
+    // Painted once. The re-assert loop below must not wipe the page again, or
+    // it would take the overlay's sheet with it.
+    if (replaced) return;
+    replaced = true;
+
+    // Clear the document now, at document_start, so no feed ever renders.
+    document.documentElement.innerHTML = "";
+    // content/focus-page.js is injected alongside the overlay at
+    // document_idle, which is after this script runs; wait for it.
+    const paint = () => {
+      const page = globalThis.productivityOverlayFocusPage;
+      if (!page) return false;
+      page.show({
+        title: "Facebook feed",
+        message: MESSAGE,
+        accent: "#0866ff",
+        extra: { label: "Belajar Tauhid", url: REDIRECT_URL },
+      });
+      return true;
+    };
+    if (!paint()) {
+      let tries = 0;
+      const timer = setInterval(() => {
+        if (paint() || tries >= 40) clearInterval(timer);
+        tries += 1;
+      }, 250);
+    }
   }
 
   function handleNavigation() {
-    const path = location.pathname;
-
-    if (!isBlocked(path)) return; // allow everything else
-
-    blockPage();
-  }
-
-  function blockPage() {
-    // Nuke the document as early as possible.
-    document.documentElement.innerHTML =
-      '<body style="margin:0;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;background:#18191a;color:#e4e6eb">' +
-      '<div style="text-align:center;max-width:420px;padding:32px">' +
-      '<div style="font-size:56px;margin-bottom:16px">⛔</div>' +
-      '<h1 style="font-size:24px;margin:0 0 12px">Blocked</h1>' +
-      '<p style="font-size:15px;line-height:1.5;color:#b0b3b8;white-space:pre-line">' +
-      BLOCKED_MESSAGE +
-      "</p>" +
-      '<button id="fb-blocker-go" style="margin-top:20px;padding:10px 20px;background:#0866ff;color:#fff;border:none;border-radius:6px;font-size:15px;cursor:pointer">Belajar Tauhid</button>' +
-      "</div></body>";
-
-    const btn = document.getElementById("fb-blocker-go");
-    if (btn) btn.addEventListener("click", redirectToMarketplace);
+    if (!isBlocked(location.pathname)) return; // allow everything else
+    if (replaced) return;
+    replacePage();
   }
 
   // Run immediately and re-check on SPA navigation.
@@ -70,6 +80,9 @@
   window.addEventListener("hashchange", handleNavigation);
 
   // Periodically re-assert in case Facebook renders client-side.
-  let interval = setInterval(handleNavigation, 1500);
+  let interval = setInterval(() => {
+    if (isBlocked(location.pathname)) handleNavigation();
+    else replaced = false;
+  }, 1500);
   window.addEventListener("beforeunload", () => clearInterval(interval));
 })();
