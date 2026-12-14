@@ -23,11 +23,8 @@
     (p) => p === "/home.php",
   ];
 
-  const MESSAGE =
-    "The feed is off, but the urge for something interesting is real.\n\n" +
-    "Take it out on a few flashcards instead.";
-
-  // The old blocked page had a button for this reading; it is kept as a link.
+  // The old blocked page had a button for this reading; it stays as a link
+  // under the flashcards.
   const REDIRECT_URL =
     "https://ilmiyyah.com/halaqah-silsilah-ilmiyah/belajar-tauhid";
 
@@ -50,12 +47,7 @@
     const paint = () => {
       const page = globalThis.productivityOverlayFocusPage;
       if (!page) return false;
-      page.show({
-        title: "Facebook feed",
-        message: MESSAGE,
-        accent: "#0866ff",
-        extra: { label: "Belajar Tauhid", url: REDIRECT_URL },
-      });
+      page.show({ links: [{ label: "Belajar Tauhid", url: REDIRECT_URL }] });
       return true;
     };
     if (!paint()) {

@@ -122,6 +122,7 @@
     visible: false,
     pinned: false, // a blocker replaced the page with this overlay
     answered: false,
+    pinnedLinks: null, // shown in the footer while pinned, e.g. a reading link
     card: null,
     host: null,
     shadow: null,
@@ -422,6 +423,18 @@
     });
     footer.append(meta, primary);
 
+    // Only shown while pinned: links a blocker wants to keep on the page.
+    const linkRow = document.createElement("span");
+    linkRow.className = "links";
+    css(linkRow, {
+      display: "none",
+      flex: "0 0 auto",
+      width: "100%",
+      textAlign: "center",
+      fontSize: "12px",
+    });
+    footer.append(linkRow);
+
     // Grade buttons live in their own row and are only built when a card
     // carries `grades`. A plain deck (HSK, quotes) never sees this row.
     const gradeRow = document.createElement("div");
@@ -481,6 +494,7 @@
       meta,
       primary,
       gradeRow,
+      linkRow,
       footer,
     };
     // The registry may already have an active deck (it registers before any
@@ -744,10 +758,10 @@
     }
   }
 
-  // Called by a site blocker after it has replaced the page with a backdrop.
-  // The sheet becomes the page's content: it opens now, stays open, and the
-  // scheduled bursts stop, since there is nothing left to interrupt.
-  function pin() {
+  // Called by a site blocker that has replaced its page. The sheet becomes the
+  // page: it fills the viewport, opens now, stays open, and the scheduled
+  // bursts stop, since there is nothing left to interrupt.
+  function pin(options = {}) {
     if (state.pinned) {
       openOverlay({ manual: true });
       return;
@@ -755,13 +769,40 @@
     state.pinned = true;
     clearTimeout(state.showTimer);
     if (!ensureUi()) return;
-    // The page behind the sheet is gone, so the host must catch clicks
-    // everywhere: otherwise a click beside the sheet falls through to the
-    // empty document and the site's own keyboard shortcuts still fire.
+
+    // There is no page behind the sheet, so the sheet is the page: fill the
+    // viewport, and catch clicks everywhere so a click beside a button does
+    // not fall through to the empty document and the site's own shortcuts.
+    const { panel } = state.refs;
+    css(panel, { height: "100%", maxWidth: "720px", margin: "0 auto" });
     css(state.host, { pointerEvents: "auto" });
     // No page left to open it from, so the little "Study" tab has no use.
     state.refs.handle.style.display = "none";
+
+    const links = Array.isArray(options.links) ? options.links : [];
+    if (links.length > 0) renderPinnedLinks(links);
+
     openOverlay({ manual: true });
+  }
+
+  function renderPinnedLinks(links) {
+    const row = state.refs.linkRow;
+    if (!row) return;
+    row.textContent = "";
+    css(row, { display: "block" });
+    for (const link of links) {
+      if (!link?.url) continue;
+      const anchor = document.createElement("a");
+      anchor.href = link.url;
+      anchor.target = "_blank";
+      anchor.rel = "noopener";
+      anchor.textContent = link.label ?? link.url;
+      css(anchor, {
+        color: COLORS.muted,
+        textDecoration: "underline",
+      });
+      row.append(anchor);
+    }
   }
 
   function endBurst() {
@@ -884,15 +925,12 @@
       "keydown",
       (event) => {
         if (event.key !== "Escape" || !state.visible) return;
+        // On a page a blocker replaced, the card is all there is, so there is
+        // nothing to close it in favour of.
+        if (state.pinned) return;
         state.scrollSinceBurst = 0;
-        // On a pinned page the sheet is the content, so Escape only folds it
-        // down and the "Study now" button brings it back. Elsewhere a burst
-        // ends and claims the next slot in the schedule.
-        if (state.pinned) endBurst();
-        else {
-          endBurst();
-          claimBurstSlot();
-        }
+        endBurst();
+        claimBurstSlot();
       },
       true
     );

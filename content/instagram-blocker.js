@@ -1,16 +1,12 @@
 (() => {
   "use strict";
 
-  // Replace the home feed (root path "/") with a study page. Everything else
+  // Replace the home feed (root path "/") with a flashcard. Everything else
   // (profiles, explore, reels, direct, stories) stays available.
   //
-  // The feed is not merely blocked: the page becomes the productivity overlay,
-  // so what is on offer in its place is a flashcard deck. See
-  // content/focus-page.js, which paints the page once the overlay has loaded.
-
-  const MESSAGE =
-    "The feed is off, but the urge for something interesting is real.\n\n" +
-    "Take it out on a few flashcards instead.";
+  // The feed is not merely blocked: the page becomes the productivity overlay's
+  // card, with no "blocked" screen in between. See content/focus-page.js, which
+  // sets this up once the overlay has loaded.
 
   function isFeed(path) {
     return path === "/" || path === "";
@@ -31,11 +27,7 @@
     const paint = () => {
       const page = globalThis.productivityOverlayFocusPage;
       if (!page) return false;
-      page.show({
-        title: "Instagram feed",
-        message: MESSAGE,
-        accent: "#38bdf8",
-      });
+      page.show({ links: [] });
       return true;
     };
     if (!paint()) {
