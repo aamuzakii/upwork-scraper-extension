@@ -29,7 +29,7 @@ Run `yarn upload` to copy the most recently created `.xpi` in
 ## Productivity overlay
 
 A flashcard sheet is always visible at the bottom of every page, showing the
-deck picked in its header (HSK 5, HSK 6, or Anki). It hides only for a
+Anki deck stored in Supabase (`anki_cards`, deck = "Anki"). It hides only for a
 fullscreen video or a window too small to hold it, and comes back by itself.
 
 On the Instagram and Facebook home feeds the sheet replaces the page entirely:
