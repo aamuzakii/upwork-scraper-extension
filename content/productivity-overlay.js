@@ -111,6 +111,8 @@
     // "sheet" is the usual bottom sheet; "pinned" is the full-page version a
     // blocker puts in place of a feed.
     mode: null,
+    pinning: false, // true while a blocker is swapping the sheet for the page
+    pinnedDone: false,
     answered: false,
     pinnedLinks: null, // shown in the footer while pinned, e.g. a reading link
     card: null,
@@ -730,6 +732,7 @@
   // or a window too small to hold it, and it comes back by itself afterwards.
   function syncWithEnvironment() {
     if (state.mode !== "sheet") return;
+    if (state.pinning) return; // a blocker is mid-way through replacing the page
     if (isFullscreen() || isTooSmall() || document.hidden) hideSheet();
     else showSheet();
   }
@@ -737,9 +740,18 @@
   // Called by a site blocker that has replaced its page. The sheet becomes the
   // page: it fills the viewport, shows now, and stays up.
   function pin(options = {}) {
-    if (state.mode === "pinned") return;
+    // The always-on boot has usually already put the bottom sheet up by the
+    // time a blocker gets here. Take that sheet down first, so the switch to
+    // the full-page card is one clean step and no flash of the bottom sheet.
+    if (state.mode === "pinned" && state.pinnedDone) return;
+    clearTimeout(state.showTimer);
+    state.pinning = true;
     state.mode = "pinned";
-    if (!ensureUi()) return;
+    hideSheet();
+    if (!ensureUi()) {
+      state.pinning = false;
+      return;
+    }
 
     // There is no page behind the sheet, so the sheet is the page: fill the
     // viewport, and catch clicks everywhere so a click beside a button does
@@ -753,6 +765,8 @@
     const links = Array.isArray(options.links) ? options.links : [];
     if (links.length > 0) renderPinnedLinks(links);
 
+    state.pinning = false;
+    state.pinnedDone = true;
     showSheet();
   }
 
