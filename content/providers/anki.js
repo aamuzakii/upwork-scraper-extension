@@ -50,11 +50,14 @@
   };
 
   // `deck` must match the `deck` value of the rows in Supabase. Keep the "anki-"
-  // prefix on the id: content/providers/mix.js finds the categories by it.
+  // prefix on the id: content/providers/mix.js finds the categories by it. `fields`
+  // names the columns in the form of content/add-card.js. A new deck must also be
+  // allowed in sql/anki-add.sql.
   const CATEGORIES = [
     {
       id: "anki-chinese",
       deck: "Chinese",
+      fields: { front: "Hanzi", back: "Pinyin", extra: "Meaning" },
       // The prompt needs a font stack that has CJK glyphs.
       style: {
         ...ANSWER_STYLE,
@@ -68,6 +71,11 @@
       // front = word or idiom, back = meaning, extra = the sentence it was in.
       id: "anki-english",
       deck: "English",
+      fields: {
+        front: "Word or idiom",
+        back: "Meaning",
+        extra: "Full sentence you heard",
+      },
       style: {
         ...ANSWER_STYLE,
         promptFont:
@@ -283,6 +291,42 @@
       throw new Error(`PATCH anki_cards failed: ${response.status} ${await response.text()}`);
     }
   }
+
+  // Used by content/add-card.js. Throws an Error whose message can be shown.
+  async function addCard({ deck, front, back, extra }) {
+    // PostgREST reads commas and dots in a bare value literally for eq, so the
+    // text can go in as it is.
+    const existing = await selectCards(
+      deck,
+      { front: `eq.${front}` },
+      { columns: "id,removed_at" }
+    );
+    if (existing.length > 0) {
+      throw new Error(
+        existing[0].removed_at
+          ? `“${front}” was in ${deck} before and you removed it.`
+          : `“${front}” is already in ${deck}.`
+      );
+    }
+
+    const response = await fetch(new URL("/rest/v1/anki_cards", SUPABASE_URL), {
+      method: "POST",
+      headers: headers({
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      }),
+      body: JSON.stringify({ deck, front, back, extra: extra || null }),
+    });
+    if (response.ok) return;
+    console.warn("[anki] add failed:", response.status, await response.text());
+    throw new Error(
+      response.status === 401 || response.status === 403
+        ? "Supabase does not allow adding cards yet — run sql/anki-add.sql."
+        : `Could not save the card (Supabase returned ${response.status}).`
+    );
+  }
+
+  globalThis.productivityOverlayAnki = { categories: CATEGORIES, addCard };
 
   // ---------- provider ----------
 

@@ -109,10 +109,25 @@ const OVERLAY_DISPLAY_MODES = {
   news: 'Show flashcards only on Google search and news sites',
 };
 
+const ADD_CARD_MENU_ID = 'add-card';
+
+// content/add-card.js shows the form. Browser pages such as chrome://extensions
+// run no content scripts, so there it cannot open.
+function openAddCard(tab) {
+  chrome.tabs.sendMessage(tab.id, { type: 'open-add-card' }).catch((error) => {
+    console.warn('[Add card] Cannot open on this page:', error.message);
+  });
+}
+
 async function createOverlayMenu() {
   const stored = await chrome.storage.local.get(OVERLAY_DISPLAY_KEY);
   const current = stored[OVERLAY_DISPLAY_KEY] === 'all' ? 'all' : 'news';
   await chrome.contextMenus.removeAll();
+  chrome.contextMenus.create({
+    id: ADD_CARD_MENU_ID,
+    title: 'Add a flashcard',
+    contexts: ['action'],
+  });
   for (const [mode, title] of Object.entries(OVERLAY_DISPLAY_MODES)) {
     chrome.contextMenus.create({
       id: `overlay-${mode}`,
@@ -127,7 +142,11 @@ async function createOverlayMenu() {
 chrome.runtime.onInstalled.addListener(createOverlayMenu);
 chrome.runtime.onStartup.addListener(createOverlayMenu);
 
-chrome.contextMenus.onClicked.addListener((info) => {
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === ADD_CARD_MENU_ID) {
+    openAddCard(tab);
+    return;
+  }
   const mode = String(info.menuItemId).replace('overlay-', '');
   if (!(mode in OVERLAY_DISPLAY_MODES)) return;
   chrome.storage.local.set({ [OVERLAY_DISPLAY_KEY]: mode });
@@ -440,7 +459,8 @@ chrome.action.onClicked.addListener((tab) => {
         break;
 
       default:
-        console.log('Unsupported website');
+        // Nothing to scrape here, so the click opens the flashcard form.
+        openAddCard(tab);
         return;
     }
 

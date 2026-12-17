@@ -49,7 +49,8 @@
         "content/providers/mix.js",
         "content/providers/anki.js",
         "content/providers/todo.js",
-        "content/focus-page.js"
+        "content/focus-page.js",
+        "content/add-card.js"
       ],
       "run_at": "document_idle",
       "all_frames": false
