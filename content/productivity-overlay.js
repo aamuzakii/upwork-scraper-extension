@@ -177,6 +177,7 @@
     pinnedDone: false,
     answered: false,
     maximized: false, // the user made the sheet cover the page
+    detailCollapsed: false, // the detail is cut to one line
     removeArmed: false, // true after the first of the two Remove clicks
     pinnedLinks: null, // shown in the footer while pinned, e.g. a reading link
     card: null,
@@ -460,7 +461,15 @@
       display: "none",
       font: `clamp(12.5px, 3.3vw, 15px)/1.45 ${FONT_STACK}`,
       color: COLORS.muted,
-      maxWidth: "90ch",
+      maxWidth: "min(90ch, 100%)",
+      flex: "0 0 auto",
+      whiteSpace: "pre-line", // long notes keep their line breaks
+    });
+
+    // Long details start as one line ending in "…"; a click opens them.
+    detail.addEventListener("click", expandDetail);
+    detail.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") expandDetail();
     });
 
     // Only used by cards with `items`.
@@ -659,10 +668,40 @@
     applyCardStyle({ style: { ...provider?.style, ...state.card?.style } });
   }
 
+  // Cut the detail to one line ending in "…", or show all of it.
+  function setDetailCollapsed(collapsed) {
+    const { detail } = state.refs;
+    css(detail, {
+      whiteSpace: collapsed ? "nowrap" : "pre-line",
+      overflow: collapsed ? "hidden" : "visible",
+      textOverflow: collapsed ? "ellipsis" : "clip",
+      cursor: collapsed ? "pointer" : "auto",
+      textAlign: "center",
+    });
+    detail.title = collapsed ? "Show all" : "";
+    detail.tabIndex = collapsed ? 0 : -1;
+    state.detailCollapsed = collapsed;
+  }
+
+  function expandDetail() {
+    if (!state.detailCollapsed) return;
+    setDetailCollapsed(false);
+    state.refs.detail.style.textAlign = "left"; // easier to read when long
+  }
+
   // The sheet is short, so big type plus an answer and a sentence may not fit.
-  // Shrink the prompt first, then the answer, until everything is in view.
+  // Cut a detail of several lines down to one, then shrink the prompt, then the
+  // answer, until everything is in view.
   function fitCard() {
-    const { body, prompt, answer } = state.refs;
+    const { body, prompt, answer, detail } = state.refs;
+    setDetailCollapsed(false);
+    const lineHeight = parseFloat(getComputedStyle(detail).lineHeight);
+    if (
+      body.scrollHeight > body.clientHeight &&
+      detail.offsetHeight > lineHeight * 1.5
+    ) {
+      setDetailCollapsed(true);
+    }
     for (const [element, minimum] of [[prompt, 22], [answer, 15]]) {
       let size = parseFloat(getComputedStyle(element).fontSize);
       while (body.scrollHeight > body.clientHeight && size > minimum) {

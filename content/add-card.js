@@ -97,7 +97,6 @@
     extra.control.style.resize = "vertical";
     const fields = { front, back, extra };
     for (const key of Object.keys(fields)) {
-      fields[key].control.maxLength = MAX_LENGTH[key];
       fields[key].control.autocomplete = "off";
     }
 
@@ -161,6 +160,17 @@
       if (!card.front || !card.back) {
         say("Fill in the first two fields.", false);
         return;
+      }
+
+      // Refuse rather than cut: maxlength would silently drop the end of a paste.
+      for (const key of Object.keys(fields)) {
+        if (card[key].length > MAX_LENGTH[key]) {
+          say(
+            `“${fields[key].name.textContent}” is too long: ${card[key].length} of ${MAX_LENGTH[key]} characters.`,
+            false
+          );
+          return;
+        }
       }
 
       save.disabled = true;
