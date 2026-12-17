@@ -1,5 +1,79 @@
 # Upwork Spider extension
 
+A browser extension for my own productivity. The name is historical: it began as
+an Upwork job scraper. What I use every day now is the productivity part.
+
+## Why this exists
+
+I want to be really productive, and I want social media scrolling out of my life.
+Blocking the feeds is the easy half. The harder half is that after coding all day
+I get a bit burnt out, and then I need some dopamine from somewhere.
+
+So the goal is not zero dopamine, it is **high-quality dopamine**. When I reach
+for a feed, I should land on something that is fun and also leaves me better off.
+
+### What counts as high-quality dopamine for me
+
+| Source | Why it works for me | Status |
+|---|---|---|
+| Chinese | Hanzi are really interesting | Working: Anki deck with HSK 4–6 words |
+| My to-do list | Some of it is fun, I just forget it is there | Working: To-do deck |
+| Native-level English | I want to speak like a native, not just get by | Idea |
+| English news | Part of learning English: US politicians are hilarious to watch, and I pick up the expressions they use every day | Idea |
+| IT certification | Learning that also helps my work | Idea |
+| Quranic Arabic | I want to learn it | Idea |
+
+### Principles
+
+- **Replace, don't just block.** A blocked feed should turn into something worth
+  looking at, not an empty page.
+- **Keep it small.** One card at a time. If learning becomes a pile of work, I
+  will get bored and burnt out by that too.
+- **No off switch.** The overlay can show in fewer places, but never nowhere.
+- **Easy to extend.** Each source of good dopamine is its own deck, so a new one
+  is a new file and not a rewrite.
+
+## What is inside
+
+### Daily: productivity
+
+- **Productivity overlay**: a sheet at the bottom of the page showing one card
+  from the chosen deck. See [Productivity overlay](#productivity-overlay).
+- **Feed blockers**
+  - Facebook and Instagram: the home feed becomes a full-page card. The rest of
+    each site still works.
+  - Threads: the whole site is hidden unless a flag in Supabase allows it.
+  - YouTube: suggestions and Shorts shelves are hidden.
+- **Work timer**: the extension icon shows how much of the week's work time is
+  left.
+
+### Seasonal: property and cars
+
+Automation from when I was looking at property and cars. I don't use it now, but I
+may again, so it stays.
+
+- **Property**: OLX, Pinhome and Rumah123
+- **Cars**: OLX and Facebook Marketplace
+
+These filter listings on the page, and most also save them to Supabase. The sites
+change their markup often, so expect to fix selectors when picking this up again.
+
+### Other
+
+- **Upwork scraper**: click the extension icon on an Upwork job list to save the
+  jobs.
+- **Quora**: adds a Hide button to posts on profile pages.
+
+## Adding a deck
+
+1. Create `content/providers/<name>.js` and call
+   `productivityOverlay.registerProvider()`. `content/providers/todo.js` is a
+   small example, and the top of `content/productivity-overlay.js` documents the
+   card format.
+2. Add the file to `manifest.json`, after `content/productivity-overlay.js`.
+3. If it needs a table, put the SQL in `sql/`.
+4. Run `yarn build` and reload the extension.
+
 ## Build and load
 
 Run `yarn build`, then load or reload the `dist/` directory as the unpacked Chrome extension.
@@ -32,8 +106,9 @@ Right-click the extension icon to choose where the flashcard sheet shows: on
 every website, or only on Google search results and news sites (the default).
 There is no way to turn it off. The news sites are the Indonesian ones listed in
 `newsHosts` at the top of `content/productivity-overlay.js`; add a domain there
-to cover another site. The sheet sits at the bottom of the page and shows the Anki deck stored in Supabase (`anki_cards`, deck = "Anki"). It hides only for a
-fullscreen video or a window too small to hold it, and comes back by itself.
+to cover another site. It hides only for a fullscreen video or a window too small
+to hold it, and comes back by itself. The Anki deck comes from the Supabase table
+`anki_cards` (deck = "Anki").
 
 The Remove button in the sheet's corner takes a card out of the deck (two
 clicks). It sets `removed_at` on the row rather than deleting it. Run
