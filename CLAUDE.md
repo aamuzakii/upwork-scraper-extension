@@ -25,6 +25,10 @@ heard, or "add to Anki". "Add to-do ..." goes in the to-do table.
 | `back` | short meaning, synonym or translation | pinyin with tone marks |
 | `extra` | the full sentence that was heard, plus all other notes | part of speech and meaning, e.g. `adj. · silly; stupid` |
 
+There is also a `SaaS` deck: business, marketing and GTM terms for someone starting from
+zero. `front` is the term (`MRR`), `back` one plain sentence, `extra` a tiny example. Keep
+these short; the user wants "nice to know", not lessons.
+
 Set only these four columns. The defaults make the card new and due. `deck` must be
 spelled exactly like this, or the card never shows. Use English unless it is clearly
 Chinese.
@@ -64,7 +68,7 @@ returning id, front, back, extra;
 ### To-dos: table `public.todo`
 
 `insert into public.todo (title, notes) values ('Cooking', null) returning id, title;`
-`notes` is optional. Anyone can read this table too.
+`notes` is optional, and a full `https://` link in it is clickable. Anyone can read this table too.
 
 ### If the Supabase tools are missing
 

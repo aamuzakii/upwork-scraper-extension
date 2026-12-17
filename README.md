@@ -20,6 +20,7 @@ for a feed, I should land on something that is fun and also leaves me better off
 | My to-do list | Some of it is fun, I just forget it is there | Working: To-do deck |
 | Native-level English | I want to speak like a native, starting with the idioms my colleagues use | Working: English deck |
 | English news | Part of learning English: US politicians are hilarious to watch, and I pick up the expressions they use every day | Idea |
+| SaaS and GTM | I want to become a solo SaaS founder or a GTM engineer, starting from zero in marketing | Working: SaaS deck |
 | IT certification | Learning that also helps my work | Idea |
 | Quranic Arabic | I want to learn it | Idea |
 
@@ -167,7 +168,7 @@ There is no way to turn it off. The news sites are the Indonesian ones listed in
 to cover another site. It hides only for a fullscreen video or a window too small
 to hold it, and comes back by itself. 
 The flashcards come from the Supabase table `anki_cards`. Its `deck` column is the
-category, `Chinese` or `English`. To add a card, click the extension
+category: `Chinese`, `English` or `SaaS`. To add a card, click the extension
 icon (on Upwork and OLX, where a click runs the scraper, right-click it and choose
 "Add a flashcard"), or add a row with `deck`, `front`, `back` and `extra`. The form
 needs `sql/anki-add.sql`, which lets anyone with the publishable key add cards. For English that is the word or idiom, its meaning, and the
@@ -189,7 +190,7 @@ to restore removed cards or delete them permanently.
 On the Instagram, Facebook and LinkedIn home feeds the sheet replaces the page entirely:
 the feed never loads and the card is the whole page.
 
-Click the name at the top of the sheet to cycle through Mix, Chinese, English and
+Click the name at the top of the sheet to cycle through Mix, Chinese, English, SaaS and
 To-do; the choice is remembered. To-do lists every open row of the Supabase `todo` table with
 a tick box. Run `sql/todo.sql` once to create the table,
 then add to-dos in the Supabase table editor. Anyone with the publishable key can

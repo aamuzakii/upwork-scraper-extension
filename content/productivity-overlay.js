@@ -812,6 +812,20 @@
     for (const item of items) list.append(makeItem(item, card));
   }
 
+  // Split text into strings and short clickable links, e.g. "youtube.com ↗".
+  function linkify(text) {
+    return text.split(/(https?:\/\/\S+)/).map((part) => {
+      if (!/^https?:\/\//.test(part) || !URL.canParse(part)) return part;
+      const link = document.createElement("a");
+      link.href = part;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = `${new URL(part).hostname.replace(/^www\./, "")} ↗`;
+      css(link, { color: COLORS.accent });
+      return link;
+    });
+  }
+
   function makeItem(item, card) {
     const row = document.createElement("li");
     const label = document.createElement("label");
@@ -838,7 +852,7 @@
     text.textContent = item.label;
     if (item.note) {
       const note = document.createElement("span");
-      note.textContent = ` ${item.note}`;
+      note.append(" ", ...linkify(item.note));
       css(note, { fontSize: "13px", color: COLORS.muted });
       text.append(note);
     }

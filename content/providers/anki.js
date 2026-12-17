@@ -46,6 +46,13 @@
     answerLetterSpacing: "0.02em",
   };
 
+  const WORD_STYLE = {
+    ...ANSWER_STYLE,
+    promptFont:
+      "600 clamp(26px, 7vw, 44px)/1.25 system-ui, -apple-system, 'Segoe UI', sans-serif",
+    promptWeight: "600",
+  };
+
   // `deck` must match the `deck` value of the rows in Supabase. Keep the "anki-"
   // prefix on the id: content/providers/mix.js finds the categories by it. `fields`
   // names the columns in the form of content/add-card.js. A new deck must also be
@@ -73,12 +80,14 @@
         back: "Meaning",
         extra: "Full sentence you heard",
       },
-      style: {
-        ...ANSWER_STYLE,
-        promptFont:
-          "600 clamp(26px, 7vw, 44px)/1.25 system-ui, -apple-system, 'Segoe UI', sans-serif",
-        promptWeight: "600",
-      },
+      style: WORD_STYLE,
+    },
+    {
+      // Business and marketing terms for a solo SaaS founder or GTM engineer.
+      id: "anki-saas",
+      deck: "SaaS",
+      fields: { front: "Term", back: "Meaning", extra: "Example" },
+      style: WORD_STYLE,
     },
   ];
 
