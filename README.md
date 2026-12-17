@@ -74,31 +74,87 @@ change their markup often, so expect to fix selectors when picking this up again
 3. If it needs a table, put the SQL in `sql/`.
 4. Run `yarn build` and reload the extension.
 
-## Build and load
+## Build and release
 
-Run `yarn build`, then load or reload the `dist/` directory as the unpacked Chrome extension.
+> **Read this before building, especially if you are an AI assistant.**
+> For the phone, the only correct command is `yarn release && yarn upload`.
+> **Do not use `yarn xpi` for the phone.** It makes an unsigned file that normal
+> Firefox refuses to install. This mistake has already been made once.
 
-## Firefox XPI
+| Goal | Command | Result |
+|---|---|---|
+| Use it in Chrome on the computer | `yarn build` | `dist/`, loaded as an unpacked extension |
+| Use it in Firefox on the phone | `yarn release && yarn upload` | Signed `beaf827172874fb7b04c-<version>.xpi` on Google Drive |
+| Check the package only | `yarn xpi` | Unsigned `upwork-spider-0.1.xpi`. **Not installable** |
+| Old Chrome package | `yarn chrome` | `.crx`. No longer used |
 
-Run `yarn xpi`. It rebuilds `dist/`, validates it using Mozilla's `web-ext`,
-and creates `web-ext-artifacts/upwork-spider-0.1.xpi`. It also verifies that
-`manifest.json` is at the archive root and runs a ZIP integrity test.
+### Chrome on the computer
 
-This file is structurally valid but unsigned. Release and Beta Firefox reject
-all unsigned add-ons (often with a misleading “appears to be corrupt” message).
-For a permanently installable XPI, obtain AMO API credentials and run:
+1. Run `yarn build`.
+2. In `chrome://extensions`, load `dist/` as an unpacked extension, or click its
+   reload icon if it is already there.
+3. Refresh the tabs that are already open.
+
+Load `dist/`, not the project folder. Day-to-day changes need only this; do a
+release when the phone should get them.
+
+### Firefox on the phone
+
+Commit your changes first, then run:
 
 ```sh
-yarn web-ext sign --source-dir dist --channel=unlisted \
-  --api-key="$AMO_JWT_ISSUER" --api-secret="$AMO_JWT_SECRET"
+yarn release && yarn upload
 ```
 
-Mozilla returns the signed XPI in `web-ext-artifacts/`. The add-on ID in
-`manifest.json` must remain unchanged for all future signed updates.
+- `yarn release` raises the last part of the version in `manifest.json`, builds, and
+  has Mozilla sign the result. **Do not raise the version by hand.**
+- `yarn upload` copies the newest `.xpi` in `web-ext-artifacts/` to **My Drive >
+  Extension** (rclone remote `aamzk`). Never run it after a failed release, because
+  it would upload an older file.
 
-Run `yarn upload` to copy the most recently created `.xpi` in
-`web-ext-artifacts/` to the `Extension` folder at the root of the configured
-`aamzk` Google Drive remote.
+Afterwards, commit `manifest.json` and the new `.xpi`.
+
+On the phone, download the file from Drive. In Firefox, open Settings > About
+Firefox and tap the logo five times, then use Settings > Install extension from
+file.
+
+### Signing keys
+
+`yarn release` needs a `.env` file in the project folder:
+
+```sh
+AMO_API_KEY=<JWT issuer>
+AMO_API_SECRET=<JWT secret>
+```
+
+Get them from <https://addons.mozilla.org/developers/addon/api/key/>, using the
+Mozilla account that signed the earlier versions. Git ignores `.env`, so a new clone
+does not have it. Never commit the keys or paste them into a chat.
+
+The `upwork-scraper-extension.pem` and `.crx` files next to this folder are for
+Chrome. They cannot sign an XPI.
+
+### When it fails
+
+| Problem | Fix |
+|---|---|
+| `Missing AMO_API_KEY or AMO_API_SECRET` | Create `.env` as above. Do not fall back to `yarn xpi`. |
+| `Please read and accept our Firefox Add-on Distribution Agreement` | The owner must accept it on the API key page above. |
+| Signing failed after `Version bumped to ...` | Run `git checkout manifest.json` before trying again, or a version number is skipped. This also drops any uncommitted change in that file. |
+| The version already exists | Mozilla signs each version only once. Check the highest one in the Drive folder; releases may have been made on another computer. |
+| `invalid_grant` or `couldn't fetch token` from rclone | Run `rclone config reconnect aamzk:` and log in again. |
+
+### Chrome and Firefox differ
+
+Working in Chrome does not prove it works on the phone:
+
+- **Requests:** in Firefox, a content script's `fetch` must obey the page's
+  Content-Security-Policy, so it fails on sites like Facebook. Send it through the
+  background script, as `content/supabase-request.js` does.
+- **Menus:** Firefox for Android has no `contextMenus`. Use `chrome.contextMenus?.`
+  and offer another way to reach the same thing.
+- **Add-on ID:** never change `browser_specific_settings.gecko.id` in
+  `manifest.json`, or updates no longer replace the installed version.
 
 ## Productivity overlay
 
