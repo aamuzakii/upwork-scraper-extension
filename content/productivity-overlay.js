@@ -7,10 +7,11 @@
 // Rules, in order of importance:
 //   1. It never blocks the page. The host spans the viewport but only the sheet
 //      itself accepts pointer events.
-//   2. It only opens by itself on Google search results and on the news sites in
-//      CONFIG.newsHosts. There it is up from the moment the page loads and
-//      stays up: there is no schedule and nothing closes it. Blockers can still
-//      pin() it on any other site.
+//   2. Where it opens by itself is the user's choice, made in the extension
+//      icon's right-click menu (service-worker.js): every page, or only Google
+//      search results and the news sites in CONFIG.newsHosts. There is no "off".
+//      Where it opens it is up from the moment the page loads and stays up.
+//      Blockers can pin() it on any site, whatever the choice.
 //   3. It gives way to real work. The sheet is hidden while a video is
 //      fullscreen and on windows too small to hold it.
 //
@@ -126,6 +127,9 @@
       "jakartaglobe.id",
     ],
     storageKey: "productivityOverlay",
+    // "all" or "news"; anything else counts as "news". Written by
+    // service-worker.js, so keep the key and values in sync with it.
+    displayModeKey: "productivityOverlayDisplayMode",
     hostId: "productivity-overlay-host",
   };
 
@@ -949,22 +953,52 @@
     config: CONFIG,
   };
 
+  // ---------- where to show ----------
+
+  async function readDisplayMode() {
+    if (!hasExtensionStorage()) return "news";
+    try {
+      const data = await chrome.storage.local.get(CONFIG.displayModeKey);
+      return data?.[CONFIG.displayModeKey];
+    } catch (error) {
+      console.warn("[overlay] Could not read the display mode:", error);
+      return "news";
+    }
+  }
+
+  // Runs at load and again whenever the choice changes, so open tabs follow
+  // along without a reload.
+  function applyDisplayMode(displayMode) {
+    if (state.mode === "pinned") return; // a blocked feed keeps its card
+    if (displayMode === "all" || isGoogleSearch() || isNewsSite()) {
+      state.mode = "sheet";
+      syncWithEnvironment();
+      return;
+    }
+    state.mode = null;
+    hideSheet();
+    // Take the "Study" tab away too; ensureUi() rebuilds it all if needed.
+    state.host?.remove();
+  }
+
   // ---------- boot ----------
 
   function boot() {
-    if (!isGoogleSearch() && !isNewsSite()) return;
-    state.mode = "sheet";
-
     // Give way to a fullscreen video or a tiny window, and come back after.
     document.addEventListener("fullscreenchange", syncWithEnvironment);
     window.addEventListener("resize", syncWithEnvironment);
     document.addEventListener("visibilitychange", syncWithEnvironment);
 
-    readState().then((stored) => {
+    globalThis.chrome?.storage?.onChanged?.addListener((changes, area) => {
+      const change = changes[CONFIG.displayModeKey];
+      if (area === "local" && change) applyDisplayMode(change.newValue);
+    });
+
+    Promise.all([readState(), readDisplayMode()]).then(([stored, displayMode]) => {
       if (typeof stored.providerId === "string") {
         state.preferredProviderId = stored.providerId;
       }
-      showSheet();
+      applyDisplayMode(displayMode);
     });
   }
 

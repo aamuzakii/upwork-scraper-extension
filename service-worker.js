@@ -100,6 +100,39 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 
 updateObligationTimeIcon();
 
+// Where the productivity overlay shows, chosen from the icon's right-click menu.
+// The menu is used because a left click on the icon already runs the scraper.
+// content/productivity-overlay.js reads this key; keep the two in sync.
+const OVERLAY_DISPLAY_KEY = 'productivityOverlayDisplayMode';
+const OVERLAY_DISPLAY_MODES = {
+  all: 'Show flashcards on every website',
+  news: 'Show flashcards only on Google search and news sites',
+};
+
+async function createOverlayMenu() {
+  const stored = await chrome.storage.local.get(OVERLAY_DISPLAY_KEY);
+  const current = stored[OVERLAY_DISPLAY_KEY] === 'all' ? 'all' : 'news';
+  await chrome.contextMenus.removeAll();
+  for (const [mode, title] of Object.entries(OVERLAY_DISPLAY_MODES)) {
+    chrome.contextMenus.create({
+      id: `overlay-${mode}`,
+      type: 'radio',
+      title,
+      checked: mode === current,
+      contexts: ['action'],
+    });
+  }
+}
+
+chrome.runtime.onInstalled.addListener(createOverlayMenu);
+chrome.runtime.onStartup.addListener(createOverlayMenu);
+
+chrome.contextMenus.onClicked.addListener((info) => {
+  const mode = String(info.menuItemId).replace('overlay-', '');
+  if (!(mode in OVERLAY_DISPLAY_MODES)) return;
+  chrome.storage.local.set({ [OVERLAY_DISPLAY_KEY]: mode });
+});
+
 
 function extractFromHomePage(os) {
   function normalizeFee(fee = '') {

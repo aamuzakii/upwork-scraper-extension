@@ -28,10 +28,11 @@ Run `yarn upload` to copy the most recently created `.xpi` in
 
 ## Productivity overlay
 
-A flashcard sheet is always visible at the bottom of Google search results and
-of the Indonesian news sites listed in `newsHosts` at the top of
-`content/productivity-overlay.js`; add a domain there to cover another site. It
-shows the Anki deck stored in Supabase (`anki_cards`, deck = "Anki"). It hides only for a
+Right-click the extension icon to choose where the flashcard sheet shows: on
+every website, or only on Google search results and news sites (the default).
+There is no way to turn it off. The news sites are the Indonesian ones listed in
+`newsHosts` at the top of `content/productivity-overlay.js`; add a domain there
+to cover another site. The sheet sits at the bottom of the page and shows the Anki deck stored in Supabase (`anki_cards`, deck = "Anki"). It hides only for a
 fullscreen video or a window too small to hold it, and comes back by itself.
 
 The Remove button in the sheet's corner takes a card out of the deck (two
