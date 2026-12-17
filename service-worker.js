@@ -143,6 +143,14 @@ async function createOverlayMenu() {
 chrome.runtime.onInstalled.addListener(createOverlayMenu);
 chrome.runtime.onStartup.addListener(createOverlayMenu);
 
+// The flashcard form can change the choice too; keep the menu's mark in step.
+chrome.storage.onChanged.addListener((changes, area) => {
+  const change = changes[OVERLAY_DISPLAY_KEY];
+  if (area !== 'local' || !change) return;
+  const mode = change.newValue === 'all' ? 'all' : 'news';
+  chrome.contextMenus?.update(`overlay-${mode}`, { checked: true });
+});
+
 chrome.contextMenus?.onClicked.addListener((info, tab) => {
   if (info.menuItemId === ADD_CARD_MENU_ID) {
     openAddCard(tab);

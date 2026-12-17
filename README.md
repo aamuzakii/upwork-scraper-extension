@@ -103,7 +103,9 @@ Run `yarn upload` to copy the most recently created `.xpi` in
 ## Productivity overlay
 
 Right-click the extension icon to choose where the flashcard sheet shows: on
-every website, or only on Google search results and news sites (the default).
+every website, or only on Google search results and news sites (the default). The
+same choice is at the bottom of the "Add a flashcard" form, for Firefox on Android,
+which has no right-click menu.
 There is no way to turn it off. The news sites are the Indonesian ones listed in
 `newsHosts` at the top of `content/productivity-overlay.js`; add a domain there
 to cover another site. It hides only for a fullscreen video or a window too small

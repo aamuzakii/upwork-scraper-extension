@@ -2,6 +2,9 @@
 //
 // service-worker.js opens it, from the extension icon or its right-click menu.
 // content/providers/anki.js knows the decks, their field names and how to save.
+//
+// Below the form is the choice of where the overlay shows. It is the same setting
+// as in the icon's right-click menu, which Firefox for Android does not have.
 
 (() => {
   const anki = globalThis.productivityOverlayAnki;
@@ -9,6 +12,12 @@
 
   const MAX_LENGTH = { front: 200, back: 500, extra: 2000 }; // as in sql/anki-add.sql
   const DECK_KEY = "productivityOverlayAddDeck";
+  // Key and values as in service-worker.js and content/productivity-overlay.js.
+  const DISPLAY_KEY = "productivityOverlayDisplayMode";
+  const DISPLAY_MODES = {
+    news: "Only Google search and news sites",
+    all: "Every website",
+  };
 
   let form = null; // built on first use; kept, so closing does not lose the text
 
@@ -132,6 +141,23 @@
     const save = makeButton("Add card", "submit", "#38bdf8", "#0b1220");
     element.append(status, buttons);
 
+    // Saved as soon as it changes; it has nothing to do with the card.
+    const display = addField(document.createElement("select"));
+    display.name.textContent = "Show the overlay on";
+    css(display.control.parentElement, {
+      borderTop: "1px solid #334155",
+      paddingTop: "12px",
+    });
+    for (const [mode, text] of Object.entries(DISPLAY_MODES)) {
+      const option = document.createElement("option");
+      option.value = mode;
+      option.textContent = text;
+      display.control.append(option);
+    }
+    display.control.addEventListener("change", () => {
+      chrome.storage.local.set({ [DISPLAY_KEY]: display.control.value });
+    });
+
     function say(text, ok) {
       status.textContent = text;
       status.style.color = ok ? "#4ade80" : "#fca5a5";
@@ -189,7 +215,7 @@
 
     dialog.append(element);
     shadow.append(dialog);
-    return { host, dialog, deck, front, say, showFieldNames };
+    return { host, dialog, deck, front, display, say, showFieldNames };
   }
 
   async function open() {
@@ -201,6 +227,9 @@
       form.deck.control.value = known ? stored : "English";
       form.showFieldNames();
     }
+    // Read every time: the right-click menu can change it too.
+    const mode = (await chrome.storage.local.get(DISPLAY_KEY))[DISPLAY_KEY];
+    form.display.control.value = mode === "all" ? "all" : "news";
     // A blocked feed replaces the document, which takes the form out of it.
     if (!form.host.isConnected) document.documentElement.append(form.host);
     if (form.dialog.open) return;
