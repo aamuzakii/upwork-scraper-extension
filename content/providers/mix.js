@@ -1,9 +1,9 @@
 // Mix: the default deck. Takes turns between the other decks, so no single
 // subject gets boring.
 //
-// The Anki categories alternate. Every 5th card is the to-do list and every 7th the
-// Quran reminder (see EXTRAS). A deck with nothing to show is skipped, so the
-// Quran reminder stops once the app was opened today. The turn is stored, so the rotation carries on
+// The Anki categories alternate. Every 5th card is the to-do list, every 6th the zikr
+// reminder and every 7th the Quran reminder (see EXTRAS). A deck with nothing to show
+// is skipped, so a reminder stops once it is done. The turn is stored, so the rotation carries on
 // from page to page instead of starting over at the first category each time.
 //
 // It owns no cards: next(), grade(), remove() and toggle() all go to the deck the card came
@@ -17,6 +17,7 @@
   const EXTRAS = [
     { id: "todo", every: 5 },
     { id: "quran", every: 7 },
+    { id: "zikr", every: 6 },
   ];
   const TURN_KEY = "productivityOverlayMixTurn";
 
