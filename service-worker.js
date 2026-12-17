@@ -120,6 +120,7 @@ function openAddCard(tab) {
 }
 
 async function createOverlayMenu() {
+  if (!chrome.contextMenus) return; // Firefox for Android has no such menus
   const stored = await chrome.storage.local.get(OVERLAY_DISPLAY_KEY);
   const current = stored[OVERLAY_DISPLAY_KEY] === 'all' ? 'all' : 'news';
   await chrome.contextMenus.removeAll();
@@ -142,7 +143,7 @@ async function createOverlayMenu() {
 chrome.runtime.onInstalled.addListener(createOverlayMenu);
 chrome.runtime.onStartup.addListener(createOverlayMenu);
 
-chrome.contextMenus.onClicked.addListener((info, tab) => {
+chrome.contextMenus?.onClicked.addListener((info, tab) => {
   if (info.menuItemId === ADD_CARD_MENU_ID) {
     openAddCard(tab);
     return;
