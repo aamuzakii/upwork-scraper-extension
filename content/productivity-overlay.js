@@ -51,6 +51,9 @@
 //   reveal -> next flow.
 // @property {boolean} [upfront]  Nothing to guess: show the detail and the grade
 //   buttons straight away instead of after a reveal, e.g. a to-do.
+// @property {boolean} [empty]  Not a real card but a message that the deck has
+//   nothing to show. content/providers/mix.js skips these.
+// @property {OverlayStyle} [style]  Overrides the deck's style for this card.
 // @property {boolean} [removable]  Show the Remove button for this card. Needs
 //   provider.remove().
 //
@@ -72,9 +75,10 @@
 // @property {string} [title]  Shown in the panel header.
 // @property {OverlayStyle} [style]
 // @property {() => OverlayCard | Promise<OverlayCard>} next
-// @property {(gradeId: string) => void | Promise<void>} [grade]  Called when a
-//   graded card's button is pressed. The overlay does not wait for it before
-//   moving on, so a slow write never stalls the sheet.
+// @property {(gradeId: string, card: OverlayCard) => void | Promise<void>} [grade]
+//   Called when a graded card's button is pressed. The overlay does not wait for
+//   it, but always calls it before next(), so a deck whose next card depends on
+//   the write can wait for it there.
 // @property {(card: OverlayCard) => Promise<void>} [remove]  Takes a card out of
 //   the deck. The overlay does wait for this one, and stays on the card if it
 //   throws.
@@ -397,7 +401,8 @@
       display: "flex",
       flexDirection: "column",
       alignItems: "center",
-      justifyContent: "center",
+      // "safe": if it still overflows, keep the top reachable by scrolling.
+      justifyContent: "safe center",
       gap: "8px",
       textAlign: "center",
       overflowY: "auto",
@@ -431,7 +436,7 @@
       display: "none",
       font: `clamp(12.5px, 3.3vw, 15px)/1.45 ${FONT_STACK}`,
       color: COLORS.muted,
-      maxWidth: "46ch",
+      maxWidth: "90ch",
     });
 
     body.append(prompt, answer, detail);
@@ -541,6 +546,7 @@
       handle,
       title,
       remove,
+      body,
       prompt,
       answer,
       detail,
@@ -607,6 +613,19 @@
     answer.style.letterSpacing = style.answerLetterSpacing;
   }
 
+  // The sheet is short, so big type plus an answer and a sentence may not fit.
+  // Shrink the prompt first, then the answer, until everything is in view.
+  function fitCard() {
+    const { body, prompt, answer } = state.refs;
+    for (const [element, minimum] of [[prompt, 22], [answer, 15]]) {
+      let size = parseFloat(getComputedStyle(element).fontSize);
+      while (body.scrollHeight > body.clientHeight && size > minimum) {
+        size = Math.max(minimum, size - 2);
+        element.style.fontSize = `${size}px`;
+      }
+    }
+  }
+
   function composeMeta(card) {
     return card?.meta ?? "";
   }
@@ -620,8 +639,7 @@
 
   // Build the grade buttons for a card. Each button labels itself with its
   // grade and (optionally) the interval that grade would earn, then hands the
-  // id to the provider and advances as soon as the provider returns — the write
-  // itself is fire-and-forget, so a slow Supabase call cannot stall the sheet.
+  // id to the provider and advances.
   function renderGrades(card) {
     const { gradeRow, primary } = state.refs;
     if (!gradeRow) return;
@@ -683,13 +701,11 @@
     const card = state.card;
     if (!provider || !card) return;
 
-    // Fire-and-forget the write, then move straight to the next card.
+    // Not awaited, but started before renderCard() asks for the next card.
     if (typeof provider.grade === "function") {
-      Promise.resolve()
-        .then(() => provider.grade(gradeId, card))
-        .catch((error) =>
-          console.warn("[overlay] grade() failed:", error)
-        );
+      (async () => provider.grade(gradeId, card))().catch((error) =>
+        console.warn("[overlay] grade() failed:", error)
+      );
     }
     renderCard();
   }
@@ -780,6 +796,7 @@
 
     state.card = card ?? null;
     syncRemoveButton(state.card);
+    applyCardStyle({ style: { ...provider.style, ...(card?.style ?? {}) } });
     state.refs.prompt.textContent = card?.prompt ?? "—";
     state.refs.answer.textContent = card?.answer ?? "";
     state.refs.detail.textContent = card?.detail ?? "";
@@ -792,6 +809,7 @@
     // Graded cards still start hidden; the buttons only appear on reveal.
     renderGrades(null);
     if (card?.upfront) revealAnswer();
+    else fitCard();
   }
 
   function revealAnswer() {
@@ -807,6 +825,7 @@
       state.refs.primary.textContent = state.card.nextLabel ?? "Next";
       state.refs.primary.disabled = false;
     }
+    fitCard();
   }
 
   // ---------- open / close ----------
@@ -953,6 +972,7 @@
     isPinned: () => state.mode === "pinned",
     isOpen: () => state.visible,
     getProviders: () => [...providers.keys()],
+    getProvider: (id) => providers.get(id),
     getActiveProvider: () => state.activeProviderId,
     config: CONFIG,
   };

@@ -16,9 +16,9 @@ for a feed, I should land on something that is fun and also leaves me better off
 
 | Source | Why it works for me | Status |
 |---|---|---|
-| Chinese | Hanzi are really interesting | Working: Anki deck with HSK 4–6 words |
+| Chinese | Hanzi are really interesting | Working: Chinese deck with HSK 4–6 words |
 | My to-do list | Some of it is fun, I just forget it is there | Working: To-do deck |
-| Native-level English | I want to speak like a native, not just get by | Idea |
+| Native-level English | I want to speak like a native, starting with the idioms my colleagues use | Working: English deck |
 | English news | Part of learning English: US politicians are hilarious to watch, and I pick up the expressions they use every day | Idea |
 | IT certification | Learning that also helps my work | Idea |
 | Quranic Arabic | I want to learn it | Idea |
@@ -38,7 +38,7 @@ for a feed, I should land on something that is fun and also leaves me better off
 ### Daily: productivity
 
 - **Productivity overlay**: a sheet at the bottom of the page showing one card
-  from the chosen deck. See [Productivity overlay](#productivity-overlay).
+  at a time. See [Productivity overlay](#productivity-overlay).
 - **Feed blockers**
   - Facebook and Instagram: the home feed becomes a full-page card. The rest of
     each site still works.
@@ -107,8 +107,16 @@ every website, or only on Google search results and news sites (the default).
 There is no way to turn it off. The news sites are the Indonesian ones listed in
 `newsHosts` at the top of `content/productivity-overlay.js`; add a domain there
 to cover another site. It hides only for a fullscreen video or a window too small
-to hold it, and comes back by itself. The Anki deck comes from the Supabase table
-`anki_cards` (deck = "Anki").
+to hold it, and comes back by itself. 
+The flashcards come from the Supabase table `anki_cards`. Its `deck` column is the
+category, `Chinese` or `English`. To add a card, add a row with `deck`, `front`,
+`back` and `extra`. For English that is the word or idiom, its meaning, and the
+full sentence it was heard in. A new category is an entry in `CATEGORIES` in
+`content/providers/anki.js` plus rows with that `deck`.
+
+The default deck, Mix, alternates between the categories and shows a to-do every
+fifth card. Each category adds at most 10 new cards a day; reviews are not limited.
+Run `sql/anki-categories.sql` once before loading this version.
 
 The Remove button in the sheet's corner takes a card out of the deck (two
 clicks). It sets `removed_at` on the row rather than deleting it. Run
@@ -118,8 +126,8 @@ to restore removed cards or delete them permanently.
 On the Instagram and Facebook home feeds the sheet replaces the page entirely:
 the feed never loads and the card is the whole page.
 
-Click the name at the top of the sheet to switch between Anki and To-do; the
-choice is remembered. To-do shows one open row of the Supabase `todo` table at a
+Click the name at the top of the sheet to cycle through Mix, Chinese, English and
+To-do; the choice is remembered. To-do shows one open row of the Supabase `todo` table at a
 time, with Done and Later buttons. Run `sql/todo.sql` once to create the table,
 then add to-dos in the Supabase table editor. Anyone with the publishable key can
 read that table, so keep private things out of it.

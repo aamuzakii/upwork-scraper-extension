@@ -3,7 +3,7 @@
 //
 // Usage:
 //   SUPABASE_URL=... SUPABASE_SERVICE_KEY=... \
-//     node scripts/import-anki.mjs cards.txt --deck "Anki" [--replace]
+//     node scripts/import-anki.mjs cards.txt --deck "Chinese" [--replace]
 //
 // Get cards.txt from Anki: File > Export > "Notes in Plain Text" (*.txt).
 // Do NOT export ".apkg": that format is a zip whose layout changed across Anki

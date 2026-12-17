@@ -1,4 +1,8 @@
-// Anki-style spaced-repetition deck served from Supabase (public.anki_cards).
+// Anki-style spaced-repetition decks served from Supabase (public.anki_cards).
+//
+// One table holds every subject; the `deck` column says which. Each entry in
+// CATEGORIES below becomes its own deck in the overlay, so a new subject is one
+// entry there plus rows with that `deck` value.
 //
 // Card content (front/back/extra) is filled in by hand from the Supabase table
 // editor. This provider owns only the *scheduling*: it picks the card that is
@@ -8,7 +12,8 @@
 // Schema: sql/anki-cards.sql creates the table; sql/anki-scheduling.sql adds the
 // scheduling columns (state, step, due_at, interval_days, ease, reps, lapses)
 // and the anon UPDATE policy grading needs; sql/anki-remove.sql adds removed_at
-// for the Remove button. Run all three once, in that order.
+// for the Remove button; sql/anki-categories.sql adds introduced_at. Run all four
+// once, in that order.
 //
 // Scheduler: Anki's classic SM-2-ish model, trimmed to four grades.
 //   new      -> learning, through the 1m/10m steps, then graduates to review
@@ -19,11 +24,13 @@
 // `due_at` is the single source of truth; a card is due when it is null (never
 // studied) or in the past. Everything else exists only to compute it.
 //
-// Fetching is lazy and per-advance: one small query for the earliest due card,
-// and only if nothing is due, one more to find the soonest upcoming card so the
-// sheet can say "next in 6m" instead of going blank. Grading is fire-and-forget
-// from the overlay's point of view; this file never throws, because a throw
-// would make the overlay disable the whole sheet (its deck switcher included).
+// Cards already being learned come first, then new ones, up to NEW_PER_DAY a day
+// per category so a big deck does not become a chore. Fetching is per-advance and
+// small: one query for a due card, then one for a new card, then one for the
+// soonest upcoming card so the sheet can say "next in 6m" instead of going blank.
+// Grading is fire-and-forget from the overlay's point of view, but next() waits
+// for the write, or it would fetch the card that was just graded again. next()
+// never throws, because a throw would make the overlay disable the whole sheet.
 
 (() => {
   const overlay = globalThis.productivityOverlay;
@@ -34,8 +41,41 @@
   const SUPABASE_URL = "https://gxilidqhjdtnsnvuxjse.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_brZJLfUERmGBgXyyrL_tzQ_XqBbtnMj";
 
-  // Which cards to study. Must match the `deck` value of the rows in Supabase.
-  const DECK = "Anki";
+  const NEW_PER_DAY = 10; // per category
+
+  const ANSWER_STYLE = {
+    answerFont:
+      "600 clamp(18px, 5.2vw, 26px)/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif",
+    answerLetterSpacing: "0.02em",
+  };
+
+  // `deck` must match the `deck` value of the rows in Supabase. Keep the "anki-"
+  // prefix on the id: content/providers/mix.js finds the categories by it.
+  const CATEGORIES = [
+    {
+      id: "anki-chinese",
+      deck: "Chinese",
+      // The prompt needs a font stack that has CJK glyphs.
+      style: {
+        ...ANSWER_STYLE,
+        promptFont:
+          "600 clamp(38px, 13vw, 76px)/1.15 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Source Han Sans SC', 'Noto Sans CJK SC', system-ui, sans-serif",
+        promptWeight: "600",
+        promptLetterSpacing: "0.04em",
+      },
+    },
+    {
+      // front = word or idiom, back = meaning, extra = the sentence it was in.
+      id: "anki-english",
+      deck: "English",
+      style: {
+        ...ANSWER_STYLE,
+        promptFont:
+          "600 clamp(26px, 7vw, 44px)/1.25 system-ui, -apple-system, 'Segoe UI', sans-serif",
+        promptWeight: "600",
+      },
+    },
+  ];
 
   const COLUMNS = [
     "id",
@@ -50,6 +90,7 @@
     "ease",
     "reps",
     "lapses",
+    "introduced_at",
   ].join(",");
 
   // ---------- schedule constants (Anki defaults) ----------
@@ -201,20 +242,16 @@
     };
   }
 
-  async function selectCards({ dueOnly, now }) {
+  // `filters` are PostgREST conditions, e.g. { due_at: "is.null" }.
+  async function selectCards(deck, filters, { order, limit = 1, columns = COLUMNS }) {
     const url = new URL("/rest/v1/anki_cards", SUPABASE_URL);
-    url.searchParams.set("select", COLUMNS);
-    url.searchParams.set("deck", `eq.${DECK}`);
-    url.searchParams.set("removed_at", "is.null");
-    if (dueOnly) {
-      // null due_at = never studied, so also due.
-      url.searchParams.set(
-        "or",
-        `(due_at.is.null,due_at.lte.${new Date(now).toISOString()})`
-      );
+    url.searchParams.set("select", columns);
+    url.searchParams.set("deck", `eq.${deck}`);
+    for (const [column, condition] of Object.entries(filters)) {
+      url.searchParams.set(column, condition);
     }
-    url.searchParams.set("order", "due_at.asc.nullsfirst");
-    url.searchParams.set("limit", "1");
+    if (order) url.searchParams.set("order", order);
+    url.searchParams.set("limit", String(limit));
 
     const response = await fetch(url, { headers: headers() });
     if (!response.ok) {
@@ -222,9 +259,9 @@
       // 400 = most likely a column this query names does not exist yet.
       const hint =
         response.status === 404
-          ? "table public.anki_cards missing — run sql/anki-cards.sql, sql/anki-scheduling.sql, then sql/anki-remove.sql"
+          ? "table public.anki_cards missing — run the sql/anki-*.sql files"
           : response.status === 400
-            ? "Supabase rejected the query — run sql/anki-scheduling.sql and sql/anki-remove.sql"
+            ? "Supabase rejected the query — run the sql/anki-*.sql files"
             : `Supabase returned ${response.status}`;
       throw new Error(hint);
     }
@@ -249,11 +286,15 @@
 
   // ---------- provider ----------
 
-  function explainUnavailable(error) {
+  // The last grade being written, if any. next() waits for it.
+  let pendingWrite = Promise.resolve();
+
+  function explainUnavailable(deck, error) {
     return {
       prompt: "Deck unavailable",
       detail: `${error.message}. Fix the backend, then switch away and back — or reopen the sheet to retry.`,
-      meta: `Anki · ${DECK} · error`,
+      meta: `${deck} · error`,
+      empty: true,
     };
   }
 
@@ -275,13 +316,13 @@
     ];
   }
 
-  function toCard(row) {
+  function toCard(deck, row) {
     const now = Date.now();
     return {
       prompt: row.front,
       answer: row.back ?? "",
       detail: row.extra ?? "",
-      meta: `Anki · ${DECK} · ${row.state ?? "new"}`,
+      meta: `${deck} · ${row.state ?? "new"}`,
       revealLabel: "Show answer",
       grades: gradeList(row),
       removable: true,
@@ -292,41 +333,71 @@
     };
   }
 
-  async function nextCard() {
+  async function nextCard(deck) {
+    await pendingWrite;
+    try {
+      return await pickCard(deck);
+    } catch (error) {
+      console.warn(`[anki] ${deck} unavailable:`, error.message);
+      return explainUnavailable(deck, error);
+    }
+  }
+
+  async function pickCard(deck) {
     const now = Date.now();
-    let due;
-    try {
-      due = await selectCards({ dueOnly: true, now });
-    } catch (error) {
-      console.warn("[anki] deck unavailable:", error.message);
-      return explainUnavailable(error);
-    }
+    const nowIso = new Date(now).toISOString();
+    const active = { removed_at: "is.null" };
 
-    if (due.length > 0) return toCard(due[0]);
+    // 1. A card already being learned that is due.
+    const due = await selectCards(
+      deck,
+      { ...active, due_at: `lte.${nowIso}` },
+      { order: "due_at.asc" }
+    );
+    if (due.length > 0) return toCard(deck, due[0]);
 
-    // Nothing due. Find the soonest one so the sheet is informative, not blank.
-    let upcoming;
-    try {
-      upcoming = await selectCards({ dueOnly: false, now });
-    } catch (error) {
-      console.warn("[anki] deck unavailable:", error.message);
-      return explainUnavailable(error);
-    }
+    // 2. A new card, unless today's are used up. Removed cards count too: they
+    // were still studied today.
+    const midnight = new Date(now);
+    midnight.setHours(0, 0, 0, 0);
+    const [introduced, fresh] = await Promise.all([
+      selectCards(
+        deck,
+        { introduced_at: `gte.${midnight.toISOString()}` },
+        { limit: NEW_PER_DAY, columns: "id" }
+      ),
+      selectCards(deck, { ...active, due_at: "is.null" }, { order: "id.asc" }),
+    ]);
+    const newLimitReached = introduced.length >= NEW_PER_DAY;
+    if (fresh.length > 0 && !newLimitReached) return toCard(deck, fresh[0]);
 
-    if (upcoming.length === 0) {
+    // 3. Nothing now. Say when the next one is, so the sheet is not blank.
+    const upcoming = await selectCards(
+      deck,
+      { ...active, due_at: `gt.${nowIso}` },
+      { order: "due_at.asc" }
+    );
+    if (upcoming.length === 0 && fresh.length === 0) {
       return {
         prompt: "No cards",
-        detail: `Deck "${DECK}" is empty. Add rows in Supabase (table anki_cards, deck = "${DECK}").`,
-        meta: "Anki · empty",
+        detail: `"${deck}" is empty. Add rows in Supabase (table anki_cards, deck = "${deck}").`,
+        meta: `${deck} · empty`,
+        empty: true,
       };
     }
 
-    const nextAt = upcoming[0].due_at ? Date.parse(upcoming[0].due_at) : now;
-    const wait = Math.max(0, nextAt - now);
+    const notes = [];
+    if (upcoming.length > 0) {
+      notes.push(`Next review in ${formatGap(Date.parse(upcoming[0].due_at) - now)}.`);
+    }
+    if (fresh.length > 0) {
+      notes.push(`That was today's ${NEW_PER_DAY} new cards; more tomorrow.`);
+    }
     return {
       prompt: "All caught up",
-      detail: `No cards due in "${DECK}". Next one in ${formatGap(wait)}.`,
-      meta: `Anki · ${DECK} · done`,
+      detail: notes.join(" "),
+      meta: `${deck} · done`,
+      empty: true,
     };
   }
 
@@ -358,16 +429,18 @@
       lapses: (row.lapses ?? 0) + (next.lapse ? 1 : 0),
       last_reviewed_at: new Date(now).toISOString(),
     };
+    if ((row.state ?? "new") === "new") {
+      patch.introduced_at = patch.last_reviewed_at;
+    }
 
     // Optimistic local update first, so an immediate re-render of the cache
     // would already see the card as not-due.
     Object.assign(row, patch);
 
-    try {
-      await patchCard(row.id, patch);
-    } catch (error) {
+    pendingWrite = patchCard(row.id, patch).catch((error) => {
       console.warn("[anki] grade write failed (card advanced locally only):", error.message);
-    }
+    });
+    await pendingWrite;
   }
 
   // Takes the card out of the deck for good. The row stays, flagged, so it can
@@ -377,21 +450,14 @@
     await patchCard(card.row.id, { removed_at: new Date().toISOString() });
   }
 
-  overlay.registerProvider({
-    id: "anki",
-    title: `Anki · ${DECK}`,
-    // Chinese deck, so the prompt needs a font stack that has CJK glyphs.
-    style: {
-      promptFont:
-        "600 clamp(38px, 13vw, 76px)/1.15 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Source Han Sans SC', 'Noto Sans CJK SC', system-ui, sans-serif",
-      promptWeight: "600",
-      promptLetterSpacing: "0.04em",
-      answerFont:
-        "600 clamp(18px, 5.2vw, 26px)/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif",
-      answerLetterSpacing: "0.02em",
-    },
-    next: nextCard,
-    grade,
-    remove,
-  });
+  for (const { id, deck, style } of CATEGORIES) {
+    overlay.registerProvider({
+      id,
+      title: deck,
+      style,
+      next: () => nextCard(deck),
+      grade,
+      remove,
+    });
+  }
 })();

@@ -63,6 +63,7 @@
         prompt: "To-do list unavailable",
         detail: error.message,
         meta: "To-do · error",
+        empty: true,
         upfront: true,
       };
     }
@@ -72,6 +73,7 @@
         prompt: "Nothing to do",
         detail: "Add rows to the todo table in Supabase.",
         meta: "To-do · all done",
+        empty: true,
         upfront: true,
       };
     }
