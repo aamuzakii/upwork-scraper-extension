@@ -7,8 +7,10 @@
 // Rules, in order of importance:
 //   1. It never blocks the page. The host spans the viewport but only the sheet
 //      itself accepts pointer events.
-//   2. It is always on. The sheet is up from the moment a page loads and stays
-//      up: there is no schedule and nothing closes it.
+//   2. It only opens by itself on Google search results and on the news sites in
+//      CONFIG.newsHosts. There it is up from the moment the page loads and
+//      stays up: there is no schedule and nothing closes it. Blockers can still
+//      pin() it on any other site.
 //   3. It gives way to real work. The sheet is hidden while a video is
 //      fullscreen and on windows too small to hold it.
 //
@@ -46,6 +48,8 @@
 //   instead of showing a single "Next": each button calls provider.grade().
 //   A deck that is just a shuffled list leaves this off and keeps the plain
 //   reveal -> next flow.
+// @property {boolean} [removable]  Show the Remove button for this card. Needs
+//   provider.remove().
 //
 // @typedef {Object} OverlayGrade
 // @property {string} id  Passed back to provider.grade(), e.g. "again".
@@ -68,6 +72,9 @@
 // @property {(gradeId: string) => void | Promise<void>} [grade]  Called when a
 //   graded card's button is pressed. The overlay does not wait for it before
 //   moving on, so a slow write never stalls the sheet.
+// @property {(card: OverlayCard) => Promise<void>} [remove]  Takes a card out of
+//   the deck. The overlay does wait for this one, and stays on the card if it
+//   throws.
 
 (() => {
   const GLOBAL_KEY = "productivityOverlay";
@@ -76,8 +83,48 @@
   const CONFIG = {
     // Layout: a full-width sheet anchored to the bottom edge.
     sheetHeightPercent: 33, // a third of the viewport, always
-    // Hostname suffixes where the overlay must never open.
-    disabledHosts: [],
+    // Indonesian news sites where the sheet opens by itself. Subdomains are
+    // included, so "tribunnews.com" also covers jabar.tribunnews.com.
+    newsHosts: [
+      "tribunnews.com",
+      "kompas.com",
+      "kompas.id",
+      "kompas.tv",
+      "detik.com",
+      "cnnindonesia.com",
+      "cnbcindonesia.com",
+      "liputan6.com",
+      "tempo.co",
+      "kumparan.com",
+      "okezone.com",
+      "sindonews.com",
+      "inews.id",
+      "merdeka.com",
+      "suara.com",
+      "antaranews.com",
+      "republika.co.id",
+      "jawapos.com",
+      "mediaindonesia.com",
+      "metrotvnews.com",
+      "medcom.id",
+      "tvonenews.com",
+      "viva.co.id",
+      "idntimes.com",
+      "tirto.id",
+      "jpnn.com",
+      "bisnis.com",
+      "kontan.co.id",
+      "katadata.co.id",
+      "beritasatu.com",
+      "pikiran-rakyat.com",
+      "grid.id",
+      "rmol.id",
+      "voi.id",
+      "disway.id",
+      "narasi.tv",
+      "thejakartapost.com",
+      "jakartaglobe.id",
+    ],
     storageKey: "productivityOverlay",
     hostId: "productivity-overlay-host",
   };
@@ -114,6 +161,7 @@
     pinning: false, // true while a blocker is swapping the sheet for the page
     pinnedDone: false,
     answered: false,
+    removeArmed: false, // true after the first of the two Remove clicks
     pinnedLinks: null, // shown in the footer while pinned, e.g. a reading link
     card: null,
     host: null,
@@ -187,9 +235,17 @@
 
   // ---------- environment checks ----------
 
-  function isDisabledHost() {
+  // Results pages only (google.com, google.co.id, ...), not Gmail, Maps or Docs.
+  function isGoogleSearch() {
+    return (
+      /^(www\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2})$/.test(location.hostname) &&
+      location.pathname === "/search"
+    );
+  }
+
+  function isNewsSite() {
     const hostname = location.hostname;
-    return CONFIG.disabledHosts.some(
+    return CONFIG.newsHosts.some(
       (suffix) => hostname === suffix || hostname.endsWith(`.${suffix}`)
     );
   }
@@ -275,10 +331,11 @@
     panel.inert = true;
     panel.setAttribute("aria-hidden", "true");
 
-    // The header carries only the deck name. There is still no × and no
-    // minimize: a burst ends on its timer or on Escape.
+    // The header carries the deck name and, for decks that support it, a small
+    // Remove button. There is still no × and no minimize.
     const header = document.createElement("header");
     css(header, {
+      position: "relative",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
@@ -306,7 +363,26 @@
       cursor: "default",
     });
     title.addEventListener("click", cycleProvider);
-    header.append(title);
+
+    // In the corner, away from the grade buttons, so it is not hit by accident.
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "remove";
+    css(remove, {
+      display: "none",
+      position: "absolute",
+      right: "0",
+      font: `11px/1.4 ${FONT_STACK}`,
+      padding: "3px 10px",
+      border: `1px solid ${COLORS.border}`,
+      borderRadius: "999px",
+      background: "transparent",
+      color: COLORS.muted,
+      cursor: "pointer",
+    });
+    remove.addEventListener("click", removeCard);
+    remove.addEventListener("blur", () => armRemove(false));
+    header.append(title, remove);
 
     const body = document.createElement("div");
     body.className = "body";
@@ -458,6 +534,7 @@
       panel,
       handle,
       title,
+      remove,
       prompt,
       answer,
       detail,
@@ -611,9 +688,61 @@
     renderCard();
   }
 
+  // ---------- removing a card ----------
+
+  // Removing takes two clicks on the same button: the first only arms it.
+  function armRemove(armed) {
+    const { remove } = state.refs;
+    if (!remove) return;
+    state.removeArmed = armed;
+    remove.textContent = armed ? "Confirm remove" : "Remove";
+    css(remove, {
+      background: armed ? GRADE_TONES.bad.background : "transparent",
+      color: armed ? GRADE_TONES.bad.color : COLORS.muted,
+    });
+  }
+
+  // Show the button only for a card that can be removed; null hides it.
+  function syncRemoveButton(card) {
+    const { remove } = state.refs;
+    if (!remove) return;
+    const provider = providers.get(state.activeProviderId);
+    remove.style.display = card?.removable && provider?.remove ? "" : "none";
+    remove.disabled = false;
+    armRemove(false);
+  }
+
+  // Waits for the write, unlike gradeCard: the next card is fetched from the
+  // same table, so fetching too early would bring the removed card back.
+  async function removeCard() {
+    const provider = providers.get(state.activeProviderId);
+    const card = state.card;
+    if (!provider?.remove || !card?.removable) return;
+    if (!state.removeArmed) {
+      armRemove(true);
+      return;
+    }
+
+    const { remove, meta } = state.refs;
+    remove.disabled = true;
+    try {
+      await provider.remove(card);
+    } catch (error) {
+      console.warn("[overlay] remove() failed:", error);
+      if (state.card === card) {
+        syncRemoveButton(card);
+        meta.textContent = "Could not remove this card — try again";
+      }
+      return;
+    }
+    // The user may have graded the card or switched deck in the meantime.
+    if (state.card === card) renderCard();
+  }
+
   // ---------- card rendering ----------
 
   async function renderCard() {
+    syncRemoveButton(null); // back once the next card is in
     const provider = providers.get(state.activeProviderId);
     if (!provider) {
       state.card = null;
@@ -644,6 +773,7 @@
     if (providers.get(state.activeProviderId) !== provider) return;
 
     state.card = card ?? null;
+    syncRemoveButton(state.card);
     state.refs.prompt.textContent = card?.prompt ?? "—";
     state.refs.answer.textContent = card?.answer ?? "";
     state.refs.detail.textContent = card?.detail ?? "";
@@ -740,9 +870,9 @@
   // Called by a site blocker that has replaced its page. The sheet becomes the
   // page: it fills the viewport, shows now, and stays up.
   function pin(options = {}) {
-    // The always-on boot has usually already put the bottom sheet up by the
-    // time a blocker gets here. Take that sheet down first, so the switch to
-    // the full-page card is one clean step and no flash of the bottom sheet.
+    // If this is a site where the sheet opens by itself, it may already be up
+    // by the time a blocker gets here. Take it down first, so the switch to the
+    // full-page card is one clean step and no flash of the bottom sheet.
     if (state.mode === "pinned" && state.pinnedDone) return;
     clearTimeout(state.showTimer);
     state.pinning = true;
@@ -788,6 +918,7 @@
       style: provider.style ?? {},
       next: provider.next,
       grade: typeof provider.grade === "function" ? provider.grade : null,
+      remove: typeof provider.remove === "function" ? provider.remove : null,
     });
 
     // A stored preference wins; otherwise the first registration becomes active.
@@ -821,7 +952,7 @@
   // ---------- boot ----------
 
   function boot() {
-    if (isDisabledHost()) return;
+    if (!isGoogleSearch() && !isNewsSite()) return;
     state.mode = "sheet";
 
     // Give way to a fullscreen video or a tiny window, and come back after.

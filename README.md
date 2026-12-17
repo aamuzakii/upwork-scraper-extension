@@ -28,9 +28,16 @@ Run `yarn upload` to copy the most recently created `.xpi` in
 
 ## Productivity overlay
 
-A flashcard sheet is always visible at the bottom of every page, showing the
-Anki deck stored in Supabase (`anki_cards`, deck = "Anki"). It hides only for a
+A flashcard sheet is always visible at the bottom of Google search results and
+of the Indonesian news sites listed in `newsHosts` at the top of
+`content/productivity-overlay.js`; add a domain there to cover another site. It
+shows the Anki deck stored in Supabase (`anki_cards`, deck = "Anki"). It hides only for a
 fullscreen video or a window too small to hold it, and comes back by itself.
+
+The Remove button in the sheet's corner takes a card out of the deck (two
+clicks). It sets `removed_at` on the row rather than deleting it. Run
+`sql/anki-remove.sql` once before loading this version; that file also shows how
+to restore removed cards or delete them permanently.
 
 On the Instagram and Facebook home feeds the sheet replaces the page entirely:
 the feed never loads and the card is the whole page.

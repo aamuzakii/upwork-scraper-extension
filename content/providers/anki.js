@@ -7,7 +7,8 @@
 //
 // Schema: sql/anki-cards.sql creates the table; sql/anki-scheduling.sql adds the
 // scheduling columns (state, step, due_at, interval_days, ease, reps, lapses)
-// and the anon UPDATE policy grading needs. Run both once.
+// and the anon UPDATE policy grading needs; sql/anki-remove.sql adds removed_at
+// for the Remove button. Run all three once, in that order.
 //
 // Scheduler: Anki's classic SM-2-ish model, trimmed to four grades.
 //   new      -> learning, through the 1m/10m steps, then graduates to review
@@ -204,6 +205,7 @@
     const url = new URL("/rest/v1/anki_cards", SUPABASE_URL);
     url.searchParams.set("select", COLUMNS);
     url.searchParams.set("deck", `eq.${DECK}`);
+    url.searchParams.set("removed_at", "is.null");
     if (dueOnly) {
       // null due_at = never studied, so also due.
       url.searchParams.set(
@@ -217,10 +219,13 @@
     const response = await fetch(url, { headers: headers() });
     if (!response.ok) {
       // 404 = PostgREST's "no such table": the SQL has not been run yet.
+      // 400 = most likely a column this query names does not exist yet.
       const hint =
         response.status === 404
-          ? "table public.anki_cards missing — run sql/anki-cards.sql then sql/anki-scheduling.sql"
-          : `Supabase returned ${response.status}`;
+          ? "table public.anki_cards missing — run sql/anki-cards.sql, sql/anki-scheduling.sql, then sql/anki-remove.sql"
+          : response.status === 400
+            ? "Supabase rejected the query — run sql/anki-scheduling.sql and sql/anki-remove.sql"
+            : `Supabase returned ${response.status}`;
       throw new Error(hint);
     }
     return response.json();
@@ -279,6 +284,7 @@
       meta: `Anki · ${DECK} · ${row.state ?? "new"}`,
       revealLabel: "Show answer",
       grades: gradeList(row),
+      removable: true,
       // Carried so grade() can compute the next state without refetching.
       // Fields match the DB row so a mutation here is a mutation of the cache.
       row,
@@ -364,6 +370,13 @@
     }
   }
 
+  // Takes the card out of the deck for good. The row stays, flagged, so it can
+  // be restored (see sql/anki-remove.sql). Unlike grade() this throws on
+  // failure: the overlay waits for it and keeps the card up if it did not work.
+  async function remove(card) {
+    await patchCard(card.row.id, { removed_at: new Date().toISOString() });
+  }
+
   overlay.registerProvider({
     id: "anki",
     title: `Anki · ${DECK}`,
@@ -379,5 +392,6 @@
     },
     next: nextCard,
     grade,
+    remove,
   });
 })();
