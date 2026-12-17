@@ -7,7 +7,7 @@
   const anki = globalThis.productivityOverlayAnki;
   if (!anki || !globalThis.chrome?.runtime?.onMessage) return;
 
-  const MAX_LENGTH = { front: 200, back: 500, extra: 1000 }; // as in sql/anki-add.sql
+  const MAX_LENGTH = { front: 200, back: 500, extra: 2000 }; // as in sql/anki-add.sql
   const DECK_KEY = "productivityOverlayAddDeck";
 
   let form = null; // built on first use; kept, so closing does not lose the text

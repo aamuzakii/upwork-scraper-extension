@@ -18,5 +18,5 @@ create policy "anon add anki cards"
     deck in ('Chinese', 'English')  -- CATEGORIES in content/providers/anki.js
     and char_length(front) between 1 and 200
     and char_length(back) between 1 and 500
-    and char_length(coalesce(extra, '')) <= 1000
+    and char_length(coalesce(extra, '')) <= 2000
   );
