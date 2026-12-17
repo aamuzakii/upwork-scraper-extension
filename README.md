@@ -114,8 +114,8 @@ category, `Chinese` or `English`. To add a card, add a row with `deck`, `front`,
 full sentence it was heard in. A new category is an entry in `CATEGORIES` in
 `content/providers/anki.js` plus rows with that `deck`.
 
-The default deck, Mix, alternates between the categories and shows a to-do every
-fifth card. Each category adds at most 10 new cards a day; reviews are not limited.
+The default deck, Mix, alternates between the categories and shows the to-do list
+every fifth card. Each category adds at most 10 new cards a day; reviews are not limited.
 Run `sql/anki-categories.sql` once before loading this version.
 
 The Remove button in the sheet's corner takes a card out of the deck (two
@@ -127,8 +127,8 @@ On the Instagram, Facebook and LinkedIn home feeds the sheet replaces the page e
 the feed never loads and the card is the whole page.
 
 Click the name at the top of the sheet to cycle through Mix, Chinese, English and
-To-do; the choice is remembered. To-do shows one open row of the Supabase `todo` table at a
-time, with Done and Later buttons. Run `sql/todo.sql` once to create the table,
+To-do; the choice is remembered. To-do lists every open row of the Supabase `todo` table with
+a tick box. Run `sql/todo.sql` once to create the table,
 then add to-dos in the Supabase table editor. Anyone with the publishable key can
 read that table, so keep private things out of it.
 

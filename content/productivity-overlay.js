@@ -50,7 +50,10 @@
 //   A deck that is just a shuffled list leaves this off and keeps the plain
 //   reveal -> next flow.
 // @property {boolean} [upfront]  Nothing to guess: show the detail and the grade
-//   buttons straight away instead of after a reveal, e.g. a to-do.
+//   buttons straight away instead of after a reveal, e.g. an error message.
+// @property {{id: any, label: string, note?: string}[]} [items]  Show a list with
+//   tick boxes instead of a prompt. Needs provider.toggle(). The main button only
+//   shows if the card also sets nextLabel.
 // @property {boolean} [empty]  Not a real card but a message that the deck has
 //   nothing to show. content/providers/mix.js skips these.
 // @property {OverlayStyle} [style]  Overrides the deck's style for this card.
@@ -82,6 +85,8 @@
 // @property {(card: OverlayCard) => Promise<void>} [remove]  Takes a card out of
 //   the deck. The overlay does wait for this one, and stays on the card if it
 //   throws.
+// @property {(itemId: any, checked: boolean, card: OverlayCard) => Promise<void>} [toggle]
+//   Saves a tick on a card with `items`. If it throws, the box goes back.
 
 (() => {
   const GLOBAL_KEY = "productivityOverlay";
@@ -439,7 +444,21 @@
       maxWidth: "90ch",
     });
 
-    body.append(prompt, answer, detail);
+    // Only used by cards with `items`.
+    const list = document.createElement("ul");
+    list.className = "items";
+    css(list, {
+      display: "none",
+      flexWrap: "wrap",
+      justifyContent: "center",
+      gap: "8px 28px",
+      margin: "0",
+      padding: "0",
+      listStyle: "none",
+      textAlign: "left",
+    });
+
+    body.append(prompt, answer, detail, list);
 
     // The footer holds the status line on its own row and the main button
     // centred beneath it, so the button sits in the middle of the sheet where
@@ -550,6 +569,7 @@
       prompt,
       answer,
       detail,
+      list,
       meta,
       primary,
       gradeRow,
@@ -710,6 +730,81 @@
     renderCard();
   }
 
+  // ---------- tick-box lists ----------
+
+  function renderItems(card) {
+    const { list, prompt, primary } = state.refs;
+    const items = Array.isArray(card?.items) ? card.items : null;
+    list.textContent = "";
+    list.style.display = items ? "flex" : "none";
+    prompt.style.display = items ? "none" : "";
+    if (!items) return;
+
+    state.answered = true; // nothing to reveal, so the main button moves on
+    primary.style.display = card.nextLabel ? "" : "none";
+    primary.textContent = card.nextLabel ?? "";
+    primary.disabled = false;
+    for (const item of items) list.append(makeItem(item, card));
+  }
+
+  function makeItem(item, card) {
+    const row = document.createElement("li");
+    const label = document.createElement("label");
+    css(label, {
+      display: "flex",
+      alignItems: "center",
+      gap: "10px",
+      cursor: "pointer",
+      fontSize: "17px",
+    });
+
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    css(box, {
+      width: "18px",
+      height: "18px",
+      margin: "0",
+      flex: "0 0 auto",
+      accentColor: COLORS.accent,
+      cursor: "pointer",
+    });
+
+    const text = document.createElement("span");
+    text.textContent = item.label;
+    if (item.note) {
+      const note = document.createElement("span");
+      note.textContent = ` ${item.note}`;
+      css(note, { fontSize: "13px", color: COLORS.muted });
+      text.append(note);
+    }
+
+    const paint = () =>
+      css(text, {
+        textDecoration: box.checked ? "line-through" : "none",
+        opacity: box.checked ? "0.5" : "1",
+      });
+    box.addEventListener("change", async () => {
+      paint();
+      box.disabled = true; // one save at a time, so they land in order
+      try {
+        await providers.get(state.activeProviderId).toggle(item.id, box.checked, card);
+        if (state.card === card) state.refs.meta.textContent = composeMeta(card);
+      } catch (error) {
+        console.warn("[overlay] toggle() failed:", error);
+        box.checked = !box.checked;
+        paint();
+        if (state.card === card) {
+          state.refs.meta.textContent = "Could not save that — try again";
+        }
+      }
+      box.disabled = false;
+    });
+
+    label.append(box, text);
+    row.append(label);
+    return row;
+  }
+
   // ---------- removing a card ----------
 
   // Removing takes two clicks on the same button: the first only arms it.
@@ -808,6 +903,8 @@
 
     // Graded cards still start hidden; the buttons only appear on reveal.
     renderGrades(null);
+    renderItems(card);
+    if (card?.items) return;
     if (card?.upfront) revealAnswer();
     else fitCard();
   }
@@ -968,6 +1065,7 @@
       next: provider.next,
       grade: typeof provider.grade === "function" ? provider.grade : null,
       remove: typeof provider.remove === "function" ? provider.remove : null,
+      toggle: typeof provider.toggle === "function" ? provider.toggle : null,
     });
 
     // A stored preference wins; otherwise the first registration becomes active.
