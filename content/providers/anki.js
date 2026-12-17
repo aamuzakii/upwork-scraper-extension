@@ -36,10 +36,7 @@
   const overlay = globalThis.productivityOverlay;
   if (!overlay) return;
 
-  // Same project as the rest of the extension. Keep in sync with
-  // config/supabase.js; content scripts load as classics and cannot import.
-  const SUPABASE_URL = "https://gxilidqhjdtnsnvuxjse.supabase.co";
-  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_brZJLfUERmGBgXyyrL_tzQ_XqBbtnMj";
+  const { request } = globalThis.productivityOverlaySupabase;
 
   const NEW_PER_DAY = 10; // per category
 
@@ -242,26 +239,12 @@
 
   // ---------- supabase ----------
 
-  function headers(extra) {
-    return {
-      apikey: SUPABASE_PUBLISHABLE_KEY,
-      Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
-      ...extra,
-    };
-  }
-
   // `filters` are PostgREST conditions, e.g. { due_at: "is.null" }.
   async function selectCards(deck, filters, { order, limit = 1, columns = COLUMNS }) {
-    const url = new URL("/rest/v1/anki_cards", SUPABASE_URL);
-    url.searchParams.set("select", columns);
-    url.searchParams.set("deck", `eq.${deck}`);
-    for (const [column, condition] of Object.entries(filters)) {
-      url.searchParams.set(column, condition);
-    }
-    if (order) url.searchParams.set("order", order);
-    url.searchParams.set("limit", String(limit));
+    const params = { select: columns, deck: `eq.${deck}`, ...filters, limit: String(limit) };
+    if (order) params.order = order;
 
-    const response = await fetch(url, { headers: headers() });
+    const response = await request("anki_cards", { params });
     if (!response.ok) {
       // 404 = PostgREST's "no such table": the SQL has not been run yet.
       // 400 = most likely a column this query names does not exist yet.
@@ -273,22 +256,17 @@
             : `Supabase returned ${response.status}`;
       throw new Error(hint);
     }
-    return response.json();
+    return response.data;
   }
 
   async function patchCard(id, patch) {
-    const url = new URL("/rest/v1/anki_cards", SUPABASE_URL);
-    url.searchParams.set("id", `eq.${id}`);
-    const response = await fetch(url, {
+    const response = await request("anki_cards", {
       method: "PATCH",
-      headers: headers({
-        "Content-Type": "application/json",
-        Prefer: "return=minimal",
-      }),
-      body: JSON.stringify(patch),
+      params: { id: `eq.${id}` },
+      body: patch,
     });
     if (!response.ok) {
-      throw new Error(`PATCH anki_cards failed: ${response.status} ${await response.text()}`);
+      throw new Error(`PATCH anki_cards failed: ${response.status} ${JSON.stringify(response.data)}`);
     }
   }
 
@@ -309,16 +287,12 @@
       );
     }
 
-    const response = await fetch(new URL("/rest/v1/anki_cards", SUPABASE_URL), {
+    const response = await request("anki_cards", {
       method: "POST",
-      headers: headers({
-        "Content-Type": "application/json",
-        Prefer: "return=minimal",
-      }),
-      body: JSON.stringify({ deck, front, back, extra: extra || null }),
+      body: { deck, front, back, extra: extra || null },
     });
     if (response.ok) return;
-    console.warn("[anki] add failed:", response.status, await response.text());
+    console.warn("[anki] add failed:", response.status, response.data);
     throw new Error(
       response.status === 401 || response.status === 403
         ? "Supabase does not allow adding cards yet — run sql/anki-add.sql."

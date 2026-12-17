@@ -162,6 +162,58 @@ chrome.contextMenus?.onClicked.addListener((info, tab) => {
 });
 
 
+// Supabase for the overlay; content/supabase-request.js says why it is done here.
+// Keep the URL and key in sync with config/supabase.js.
+const SUPABASE_URL = 'https://gxilidqhjdtnsnvuxjse.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_brZJLfUERmGBgXyyrL_tzQ_XqBbtnMj';
+// What pages may ask for. Anything else is refused.
+const SUPABASE_ALLOWED = {
+  anki_cards: ['GET', 'POST', 'PATCH'],
+  todo: ['GET', 'PATCH'],
+};
+
+async function supabaseRequest({ table, method, params, body }) {
+  if (!SUPABASE_ALLOWED[table]?.includes(method)) {
+    return { error: `Not allowed: ${method} ${table}` };
+  }
+  const url = new URL(`/rest/v1/${table}`, SUPABASE_URL);
+  for (const [key, value] of Object.entries(params ?? {})) {
+    url.searchParams.set(key, value);
+  }
+  const headers = {
+    apikey: SUPABASE_PUBLISHABLE_KEY,
+    Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+  };
+  if (body) {
+    headers['Content-Type'] = 'application/json';
+    headers.Prefer = 'return=minimal';
+  }
+  try {
+    const response = await fetch(url, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const text = await response.text();
+    let data = text;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      // Not JSON, e.g. a gateway error page: pass the text on.
+    }
+    return { ok: response.ok, status: response.status, data };
+  } catch (error) {
+    return { error: `Cannot reach Supabase (${error.message})` };
+  }
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type !== 'supabase-request') return false;
+  supabaseRequest(message).then(sendResponse);
+  return true; // the answer comes later
+});
+
+
 function extractFromHomePage(os) {
   function normalizeFee(fee = '') {
     const result = {

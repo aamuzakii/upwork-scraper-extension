@@ -12,30 +12,14 @@
   const overlay = globalThis.productivityOverlay;
   if (!overlay) return;
 
-  // Keep in sync with config/supabase.js; content scripts load as classics and
-  // cannot import.
-  const SUPABASE_URL = "https://gxilidqhjdtnsnvuxjse.supabase.co";
-  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_brZJLfUERmGBgXyyrL_tzQ_XqBbtnMj";
-
   const MAX_OPEN = 100; // plenty for one list, and it bounds the download
 
   // Ticks still being saved. Loading the list waits for them, or it would show a
   // to-do that was just ticked off.
   let pendingWrites = Promise.resolve();
 
-  async function request(params, options = {}) {
-    const url = new URL("/rest/v1/todo", SUPABASE_URL);
-    for (const [key, value] of Object.entries(params)) {
-      url.searchParams.set(key, value);
-    }
-    const response = await fetch(url, {
-      ...options,
-      headers: {
-        apikey: SUPABASE_PUBLISHABLE_KEY,
-        Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
-        ...options.headers,
-      },
-    });
+  async function request(options) {
+    const response = await globalThis.productivityOverlaySupabase.request("todo", options);
     if (!response.ok) {
       // 404 = PostgREST's "no such table": the SQL has not been run yet.
       throw new Error(
@@ -44,20 +28,21 @@
           : `Supabase returned ${response.status}`
       );
     }
-    return response;
+    return response.data;
   }
 
   async function nextTodo() {
     await pendingWrites;
     let open;
     try {
-      const response = await request({
-        select: "id,title,notes",
-        done_at: "is.null",
-        order: "id.asc",
-        limit: String(MAX_OPEN),
+      open = await request({
+        params: {
+          select: "id,title,notes",
+          done_at: "is.null",
+          order: "id.asc",
+          limit: String(MAX_OPEN),
+        },
       });
-      open = await response.json();
     } catch (error) {
       console.warn("[todo] list unavailable:", error.message);
       return {
@@ -87,17 +72,11 @@
 
   // Throws if the tick could not be saved, so the overlay can put the box back.
   async function toggle(id, done) {
-    const write = request(
-      { id: `eq.${id}` },
-      {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Prefer: "return=minimal",
-        },
-        body: JSON.stringify({ done_at: done ? new Date().toISOString() : null }),
-      }
-    );
+    const write = request({
+      method: "PATCH",
+      params: { id: `eq.${id}` },
+      body: { done_at: done ? new Date().toISOString() : null },
+    });
     pendingWrites = Promise.allSettled([pendingWrites, write]);
     await write;
   }

@@ -46,6 +46,7 @@
       ],
       "js": [
         "content/productivity-overlay.js",
+        "content/supabase-request.js",
         "content/providers/mix.js",
         "content/providers/anki.js",
         "content/providers/todo.js",
