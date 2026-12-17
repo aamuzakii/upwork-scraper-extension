@@ -176,6 +176,7 @@
     pinning: false, // true while a blocker is swapping the sheet for the page
     pinnedDone: false,
     answered: false,
+    maximized: false, // the user made the sheet cover the page
     removeArmed: false, // true after the first of the two Remove clicks
     pinnedLinks: null, // shown in the footer while pinned, e.g. a reading link
     card: null,
@@ -397,7 +398,25 @@
     });
     remove.addEventListener("click", removeCard);
     remove.addEventListener("blur", () => armRemove(false));
-    header.append(title, remove);
+
+    // Opposite corner from Remove. Covers the whole page, and back again.
+    const maximize = document.createElement("button");
+    maximize.type = "button";
+    maximize.className = "maximize";
+    maximize.textContent = "Maximize";
+    css(maximize, {
+      position: "absolute",
+      left: "0",
+      font: `11px/1.4 ${FONT_STACK}`,
+      padding: "3px 10px",
+      border: `1px solid ${COLORS.border}`,
+      borderRadius: "999px",
+      background: "transparent",
+      color: COLORS.muted,
+      cursor: "pointer",
+    });
+    maximize.addEventListener("click", () => setMaximized(!state.maximized));
+    header.append(maximize, title, remove);
 
     const body = document.createElement("div");
     body.className = "body";
@@ -559,11 +578,13 @@
     root.appendChild(host);
 
     state.host = host;
+    state.maximized = false;
     state.shadow = shadow;
     state.refs = {
       panel,
       handle,
       title,
+      maximize,
       remove,
       body,
       prompt,
@@ -631,6 +652,11 @@
 
     answer.style.font = style.answerFont;
     answer.style.letterSpacing = style.answerLetterSpacing;
+  }
+
+  function styleCurrentCard() {
+    const provider = providers.get(state.activeProviderId);
+    applyCardStyle({ style: { ...provider?.style, ...state.card?.style } });
   }
 
   // The sheet is short, so big type plus an answer and a sentence may not fit.
@@ -891,7 +917,7 @@
 
     state.card = card ?? null;
     syncRemoveButton(state.card);
-    applyCardStyle({ style: { ...provider.style, ...(card?.style ?? {}) } });
+    styleCurrentCard();
     state.refs.prompt.textContent = card?.prompt ?? "—";
     state.refs.answer.textContent = card?.answer ?? "";
     state.refs.detail.textContent = card?.detail ?? "";
@@ -926,6 +952,19 @@
   }
 
   // ---------- open / close ----------
+
+  // Not remembered: the next page starts with the normal sheet, or every site
+  // would open covered.
+  function setMaximized(maximized) {
+    if (state.mode === "pinned") return; // already the whole page
+    const { panel, maximize } = state.refs;
+    state.maximized = maximized;
+    panel.style.height = maximized ? "100%" : `${CONFIG.sheetHeightPercent}%`;
+    maximize.textContent = maximized ? "Restore" : "Maximize";
+    // The room changed, so start from the full type size and fit again.
+    styleCurrentCard();
+    if (!state.card?.items) fitCard();
+  }
 
   function setActiveProvider(id) {
     if (!providers.has(id)) return;
@@ -1037,6 +1076,7 @@
     css(state.host, { pointerEvents: "auto" });
     // No page left to open it from, so the little "Study" tab has no use.
     state.refs.handle.style.display = "none";
+    state.refs.maximize.style.display = "none"; // already the whole page
 
     const links = Array.isArray(options.links) ? options.links : [];
     if (links.length > 0) renderPinnedLinks(links);
@@ -1132,6 +1172,9 @@
     document.addEventListener("fullscreenchange", syncWithEnvironment);
     window.addEventListener("resize", syncWithEnvironment);
     document.addEventListener("visibilitychange", syncWithEnvironment);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && state.maximized) setMaximized(false);
+    });
 
     globalThis.chrome?.storage?.onChanged?.addListener((changes, area) => {
       const change = changes[CONFIG.displayModeKey];

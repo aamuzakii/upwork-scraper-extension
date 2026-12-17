@@ -118,7 +118,10 @@ The default deck, Mix, alternates between the categories and shows the to-do lis
 every fifth card. Each category adds at most 10 new cards a day; reviews are not limited.
 Run `sql/anki-categories.sql` once before loading this version.
 
-The Remove button in the sheet's corner takes a card out of the deck (two
+Maximize, in the left corner, makes the sheet cover the whole page; Restore or
+Escape brings it back.
+
+The Remove button in the right corner takes a card out of the deck (two
 clicks). It sets `removed_at` on the row rather than deleting it. Run
 `sql/anki-remove.sql` once before loading this version; that file also shows how
 to restore removed cards or delete them permanently.
