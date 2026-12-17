@@ -828,13 +828,15 @@
 
   function makeItem(item, card) {
     const row = document.createElement("li");
+    css(row, { fontSize: "17px" });
+    // Only the box and the title are in the label, so only they tick the
+    // item. Tapping a link in the note opens the link instead.
     const label = document.createElement("label");
     css(label, {
-      display: "flex",
+      display: "inline-flex",
       alignItems: "center",
       gap: "10px",
       cursor: "pointer",
-      fontSize: "17px",
     });
 
     const box = document.createElement("input");
@@ -848,8 +850,11 @@
       cursor: "pointer",
     });
 
+    const title = document.createElement("span");
+    title.textContent = item.label;
+    // The title and the note cross out together when ticked.
     const text = document.createElement("span");
-    text.textContent = item.label;
+    text.append(label);
     if (item.note) {
       const note = document.createElement("span");
       note.append(" ", ...linkify(item.note));
@@ -879,8 +884,8 @@
       box.disabled = false;
     });
 
-    label.append(box, text);
-    row.append(label);
+    label.append(box, title);
+    row.append(text);
     return row;
   }
 
