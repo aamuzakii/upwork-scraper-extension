@@ -4,6 +4,75 @@ A personal browser extension that replaces social media scrolling with flashcard
 and a to-do list. `README.md` explains the intention and every feature; read its
 "Build and release" section before building anything.
 
+## Adding cards and to-dos (the most common request)
+
+Many sessions are opened only for this. The user hears a word or idiom, often from
+native English-speaking colleagues, and wants it in the flashcards before it is
+forgotten. The overlay then shows it while they browse, instead of a social media
+feed. So be quick: **this is data entry, not a code change.** Do not edit files,
+build, release or commit. The extension reads the new rows by itself.
+
+Any of these means "add it to the live database now", without asking first:
+`F:` / `B:` pairs, a pasted explanation, a bare word or idiom, a sentence that was
+heard, or "add to Anki". "Add to-do ..." goes in the to-do table.
+
+### Flashcards: table `public.anki_cards`
+
+| Column | English | Chinese |
+|---|---|---|
+| `deck` | `English` | `Chinese` |
+| `front` | the word or idiom, or an Indonesian phrase to translate | hanzi |
+| `back` | short meaning, synonym or translation | pinyin with tone marks |
+| `extra` | the full sentence that was heard, plus all other notes | part of speech and meaning, e.g. `adj. · silly; stupid` |
+
+Set only these four columns. The defaults make the card new and due. `deck` must be
+spelled exactly like this, or the card never shows. Use English unless it is clearly
+Chinese.
+
+1. Split the message into cards. If the meaning is missing, write it yourself, to fit
+   the sentence that was heard.
+2. Keep `back` to one short line, because the overlay is small. **Put everything else
+   the user wrote in `extra`, in full, with its line breaks.** Never summarize it or
+   drop any of it.
+3. A sentence that contains the answer goes in `extra`, not on the front. A front
+   that ends in "..." is a fill-in-the-blank; keep it like that.
+4. Replace names of colleagues, clients and companies with "a colleague" and so on.
+   Anyone can read this table. Say that you did.
+5. Insert with the Supabase MCP tool `execute_sql`. Dollar quotes avoid trouble with
+   apostrophes:
+
+```sql
+insert into public.anki_cards (deck, front, back, extra)
+select 'English', v.front, v.back, v.extra
+from (values
+  ($t$wholesale$t$, $t$completely; entirely$t$, $t$“We pick neither side wholesale.”$t$),
+  ($t$synonym of immediately$t$, $t$instantly$t$, null)
+) as v(front, back, extra)
+where not exists (
+  select 1 from public.anki_cards a
+  where a.deck = 'English' and lower(a.front) = lower(v.front)
+)
+returning id, front, back, extra;
+```
+
+6. A card missing from the result already exists. Look it up. If the user gave new
+   notes, add them to its `extra` and leave the scheduling columns alone, so that
+   review progress is kept. If `removed_at` is set, the user removed it before; ask
+   whether to bring it back.
+7. Reply with a short table of what was added, and anything changed or skipped.
+
+### To-dos: table `public.todo`
+
+`insert into public.todo (title, notes) values ('Cooking', null) returning id, title;`
+`notes` is optional. Anyone can read this table too.
+
+### If the Supabase tools are missing
+
+The server is in `.mcp.json`. Ask the user to type `/mcp`, choose **supabase** and
+log in. A database call may also wait for the user to approve it and cancel itself
+after about two minutes; if so, nothing was saved, so send it again. Do not work
+around this with the publishable key.
+
 ## Building: do not get this wrong
 
 - **Code change for Chrome on the computer:** `yarn build`. It writes `dist/`, which
@@ -23,9 +92,6 @@ and a to-do list. `README.md` explains the intention and every feature; read its
 - Commit directly to `master`. Do not push unless asked.
 - Keep features simple, and do not cut content the user gives for cards: long text
   goes in `extra` in full.
-- Flashcard notes pasted as `F:` / `B:` are front and back. Add them to the live
-  `anki_cards` table, usually with deck `English`. Replace colleagues' and clients'
-  names, because the table is publicly readable.
 
 ## Code map
 
