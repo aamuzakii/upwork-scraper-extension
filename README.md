@@ -40,8 +40,8 @@ for a feed, I should land on something that is fun and also leaves me better off
 - **Productivity overlay**: a sheet at the bottom of the page showing one card
   at a time. See [Productivity overlay](#productivity-overlay).
 - **Feed blockers**
-  - Facebook and Instagram: the home feed becomes a full-page card. The rest of
-    each site still works.
+  - Facebook, Instagram and LinkedIn: the home feed becomes a full-page card. The
+    rest of each site still works.
   - Threads: the whole site is hidden unless a flag in Supabase allows it.
   - YouTube: suggestions and Shorts shelves are hidden.
 - **Work timer**: the extension icon shows how much of the week's work time is
@@ -123,7 +123,7 @@ clicks). It sets `removed_at` on the row rather than deleting it. Run
 `sql/anki-remove.sql` once before loading this version; that file also shows how
 to restore removed cards or delete them permanently.
 
-On the Instagram and Facebook home feeds the sheet replaces the page entirely:
+On the Instagram, Facebook and LinkedIn home feeds the sheet replaces the page entirely:
 the feed never loads and the card is the whole page.
 
 Click the name at the top of the sheet to cycle through Mix, Chinese, English and

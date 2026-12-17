@@ -894,6 +894,28 @@
     else showSheet();
   }
 
+  // Links a blocker keeps on the page, shown under the card.
+  function renderPinnedLinks(links) {
+    const row = state.refs.linkRow;
+    if (!row) return;
+    row.textContent = "";
+    css(row, { display: "block" });
+    for (const link of links) {
+      if (!link?.url) continue;
+      const anchor = document.createElement("a");
+      anchor.href = link.url;
+      anchor.target = "_blank";
+      anchor.rel = "noopener";
+      anchor.textContent = link.label ?? link.url;
+      css(anchor, {
+        color: COLORS.muted,
+        textDecoration: "underline",
+        margin: "0 10px",
+      });
+      row.append(anchor);
+    }
+  }
+
   // Called by a site blocker that has replaced its page. The sheet becomes the
   // page: it fills the viewport, shows now, and stays up.
   function pin(options = {}) {

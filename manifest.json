@@ -116,6 +116,16 @@
     },
     {
       "matches": [
+        "https://www.linkedin.com/*",
+        "https://linkedin.com/*"
+      ],
+      "js": [
+        "content/linkedin-blocker.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
         "https://www.olx.co.id/*",
         "https://olx.co.id/*"
       ],
