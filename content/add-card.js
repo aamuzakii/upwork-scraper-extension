@@ -158,6 +158,22 @@
       chrome.storage.local.set({ [DISPLAY_KEY]: display.control.value });
     });
 
+    // The Quran deck's next surah, for when you are already partway through.
+    const quran = globalThis.productivityOverlayQuran;
+    const surah = quran ? addField(document.createElement("select")) : null;
+    if (surah) {
+      surah.name.textContent = "Quran: next surah to read";
+      quran.surahs.forEach(([name], index) => {
+        const option = document.createElement("option");
+        option.value = String(index + 1);
+        option.textContent = `${index + 1}. ${name}`;
+        surah.control.append(option);
+      });
+      surah.control.addEventListener("change", () => {
+        quran.setNext(Number(surah.control.value));
+      });
+    }
+
     function say(text, ok) {
       status.textContent = text;
       status.style.color = ok ? "#4ade80" : "#fca5a5";
@@ -215,7 +231,7 @@
 
     dialog.append(element);
     shadow.append(dialog);
-    return { host, dialog, deck, front, display, say, showFieldNames };
+    return { host, dialog, deck, front, display, surah, say, showFieldNames };
   }
 
   async function open() {
@@ -230,6 +246,9 @@
     // Read every time: the right-click menu can change it too.
     const mode = (await chrome.storage.local.get(DISPLAY_KEY))[DISPLAY_KEY];
     form.display.control.value = mode === "all" ? "all" : "news";
+    if (form.surah) {
+      form.surah.control.value = String(await globalThis.productivityOverlayQuran.getNext());
+    }
     // A blocked feed replaces the document, which takes the form out of it.
     if (!form.host.isConnected) document.documentElement.append(form.host);
     if (form.dialog.open) return;

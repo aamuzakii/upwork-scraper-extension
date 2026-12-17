@@ -50,6 +50,7 @@
         "content/providers/mix.js",
         "content/providers/anki.js",
         "content/providers/todo.js",
+        "content/providers/quran.js",
         "content/focus-page.js",
         "content/add-card.js"
       ],

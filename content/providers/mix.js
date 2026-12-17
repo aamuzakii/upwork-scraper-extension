@@ -1,8 +1,9 @@
 // Mix: the default deck. Takes turns between the other decks, so no single
 // subject gets boring.
 //
-// The Anki categories alternate, and every TODO_EVERY-th card is the to-do list. A deck
-// with nothing to show is skipped. The turn is stored, so the rotation carries on
+// The Anki categories alternate. Every 5th card is the to-do list and every 7th the
+// Quran reminder (see EXTRAS). A deck with nothing to show is skipped, so the
+// Quran reminder stops once today's surah is read. The turn is stored, so the rotation carries on
 // from page to page instead of starting over at the first category each time.
 //
 // It owns no cards: next(), grade(), remove() and toggle() all go to the deck the card came
@@ -12,8 +13,11 @@
   const overlay = globalThis.productivityOverlay;
   if (!overlay) return;
 
-  const TODO_ID = "todo";
-  const TODO_EVERY = 5;
+  // Decks that get a turn now and then, between the Anki categories.
+  const EXTRAS = [
+    { id: "todo", every: 5 },
+    { id: "quran", every: 7 },
+  ];
   const TURN_KEY = "productivityOverlayMixTurn";
 
   async function takeTurn() {
@@ -31,12 +35,13 @@
   // Deck ids in the order to try them on this turn.
   function orderFor(turn) {
     const categories = overlay.getProviders().filter((id) => id.startsWith("anki-"));
-    // To-do turns do not count, or they would upset the alternation.
-    const todosSoFar = Math.floor((turn + 1) / TODO_EVERY);
-    const start = categories.length ? (turn - todosSoFar) % categories.length : 0;
+    // Their turns do not count, or they would upset the alternation.
+    const extrasSoFar = EXTRAS.reduce((sum, { every }) => sum + Math.floor((turn + 1) / every), 0);
+    const start = categories.length ? (turn - extrasSoFar) % categories.length : 0;
     const rotated = [...categories.slice(start), ...categories.slice(0, start)];
-    const isTodoTurn = (turn + 1) % TODO_EVERY === 0;
-    return isTodoTurn ? [TODO_ID, ...rotated] : [...rotated, TODO_ID];
+    const due = EXTRAS.filter(({ every }) => (turn + 1) % every === 0).map(({ id }) => id);
+    const rest = EXTRAS.map(({ id }) => id).filter((id) => !due.includes(id));
+    return [...due, ...rotated, ...rest];
   }
 
   async function next() {
