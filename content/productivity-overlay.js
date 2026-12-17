@@ -65,8 +65,6 @@
 // @property {string} label  Button text, e.g. "Again".
 // @property {string} [hint]  Small second line, e.g. the interval it earns.
 // @property {string} [tone]  "bad" | "ok" | "good" | "great" tints the button.
-// @property {boolean} [stay]  Stay on the card after provider.grade(), e.g. a
-//   button that opens a link.
 //
 // @typedef {Object} OverlayStyle
 // @property {string} [promptFont]  CSS `font` shorthand for the prompt.
@@ -778,12 +776,12 @@
         button.append(hint);
       }
 
-      button.addEventListener("click", () => gradeCard(grade.id, grade.stay));
+      button.addEventListener("click", () => gradeCard(grade.id));
       gradeRow.append(button);
     }
   }
 
-  function gradeCard(gradeId, stay = false) {
+  function gradeCard(gradeId) {
     const provider = providers.get(state.activeProviderId);
     const card = state.card;
     if (!provider || !card) return;
@@ -794,7 +792,7 @@
         console.warn("[overlay] grade() failed:", error)
       );
     }
-    if (!stay) renderCard();
+    renderCard();
   }
 
   // ---------- tick-box lists ----------
