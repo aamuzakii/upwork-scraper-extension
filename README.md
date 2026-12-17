@@ -43,6 +43,12 @@ to restore removed cards or delete them permanently.
 On the Instagram and Facebook home feeds the sheet replaces the page entirely:
 the feed never loads and the card is the whole page.
 
+Click the name at the top of the sheet to switch between Anki and To-do; the
+choice is remembered. To-do shows one open row of the Supabase `todo` table at a
+time, with Done and Later buttons. Run `sql/todo.sql` once to create the table,
+then add to-dos in the Supabase table editor. Anyone with the publishable key can
+read that table, so keep private things out of it.
+
 ## Threads productivity flag
 
 Threads is hidden by default. The `threads_access` flag in Supabase is the

@@ -49,6 +49,8 @@
 //   instead of showing a single "Next": each button calls provider.grade().
 //   A deck that is just a shuffled list leaves this off and keeps the plain
 //   reveal -> next flow.
+// @property {boolean} [upfront]  Nothing to guess: show the detail and the grade
+//   buttons straight away instead of after a reveal, e.g. a to-do.
 // @property {boolean} [removable]  Show the Remove button for this card. Needs
 //   provider.remove().
 //
@@ -789,6 +791,7 @@
 
     // Graded cards still start hidden; the buttons only appear on reveal.
     renderGrades(null);
+    if (card?.upfront) revealAnswer();
   }
 
   function revealAnswer() {
@@ -802,6 +805,7 @@
       renderGrades(state.card);
     } else {
       state.refs.primary.textContent = state.card.nextLabel ?? "Next";
+      state.refs.primary.disabled = false;
     }
   }
 
@@ -997,6 +1001,10 @@
     Promise.all([readState(), readDisplayMode()]).then(([stored, displayMode]) => {
       if (typeof stored.providerId === "string") {
         state.preferredProviderId = stored.providerId;
+        // The decks registered before this was read, so switch to it now.
+        if (state.activeProviderId !== stored.providerId) {
+          setActiveProvider(stored.providerId);
+        }
       }
       applyDisplayMode(displayMode);
     });
