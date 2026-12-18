@@ -9,8 +9,9 @@
 //      itself accepts pointer events.
 //   2. Where it opens by itself is the user's choice, made in the extension
 //      icon's right-click menu (service-worker.js): every page, or only Google
-//      search results and the news sites in CONFIG.newsHosts. There is no "off".
-//      It never opens by itself on the work sites in CONFIG.quietHosts.
+//      search results and the distracting sites in CONFIG.distractionHosts.
+//      There is no "off". It never opens by itself on the serious sites in
+//      CONFIG.quietHosts.
 //      Where it opens it is up from the moment the page loads and stays up.
 //      Blockers can pin() it on any site, whatever the choice.
 //   3. It gives way to real work. The sheet is hidden while a video is
@@ -96,9 +97,31 @@
   const CONFIG = {
     // Layout: a full-width sheet anchored to the bottom edge.
     sheetHeightPercent: 33, // a third of the viewport, always
-    // Indonesian news sites where the sheet opens by itself. Subdomains are
-    // included, so "tribunnews.com" also covers jabar.tribunnews.com.
-    newsHosts: [
+    // Distracting sites, where the sheet opens by itself to pull you back to
+    // something worth doing. Subdomains are included, so "tribunnews.com" also
+    // covers jabar.tribunnews.com.
+    distractionHosts: [
+      // Social media and short videos. Their feeds are blocked outright by the
+      // *-blocker.js scripts; this covers the rest of each site.
+      "threads.com",
+      "threads.net",
+      "instagram.com",
+      "facebook.com",
+      "x.com",
+      "twitter.com",
+      "tiktok.com",
+      "youtube.com",
+      "reddit.com",
+      "9gag.com",
+      // Online stories and comics
+      "wattpad.com",
+      "penana.com",
+      "webtoons.com",
+      // Shopping
+      "shopee.co.id",
+      "tokopedia.com",
+      "lazada.co.id",
+      // Indonesian news
       "tribunnews.com",
       "kompas.com",
       "kompas.id",
@@ -138,9 +161,9 @@
       "thejakartapost.com",
       "jakartaglobe.id",
     ],
-    // Serious work: the sheet never opens by itself here, even with "every
+    // Serious sites: the sheet never opens by itself here, even with "every
     // website" chosen. Subdomains are included, so "go.id" covers every
-    // Indonesian government site. Wins over newsHosts and Google search.
+    // Indonesian government site. Wins over distractionHosts and Google search.
     quietHosts: [
       // Google work tools: Forms, Docs, Sheets and Slides are all docs.google.com.
       "docs.google.com",
@@ -149,6 +172,12 @@
       "calendar.google.com",
       "meet.google.com",
       "console.cloud.google.com",
+      "chat.google.com",
+      "accounts.google.com",
+      "myaccount.google.com",
+      "translate.google.com",
+      "maps.google.com",
+      "earth.google.com",
       // AI tools
       "claude.ai",
       "claude.com",
@@ -159,8 +188,15 @@
       "notebooklm.google.com",
       "perplexity.ai",
       "copilot.microsoft.com",
+      "openrouter.ai",
+      // Reading the Quran
+      "quran.com",
       // Government and official paperwork
       "go.id", // e.g. pajak.go.id, imigrasi.go.id, bpjs-kesehatan.go.id
+      "sisalam.id", // school admission
+      "ioh.co.id", // IM3 / Indosat account
+      "indosatooredoo.com",
+      "im3.id",
       // Banking and payments
       "klikbca.com",
       "bca.co.id",
@@ -188,6 +224,24 @@
       "teams.microsoft.com",
       "outlook.office.com",
       "outlook.live.com",
+      "cloud.microsoft", // Word, Outlook
+      "sharepoint.com",
+      "login.microsoftonline.com",
+      "web.whatsapp.com",
+      "loom.com",
+      "1password.com",
+      "atlassian.com",
+      "auth0.com",
+      "cloudflareaccess.com",
+      "aws.amazon.com", // includes the AWS console
+      "nylas.com",
+      "jam.dev",
+      "sendgrid.com",
+      "twilio.com",
+      "hostinger.com",
+      // The day job
+      "propertyme.com",
+      "phoenix.local",
       "localhost",
       "127.0.0.1",
     ],
@@ -319,8 +373,8 @@
     return list.some((suffix) => hostname === suffix || hostname.endsWith(`.${suffix}`));
   }
 
-  function isNewsSite() {
-    return onHostList(CONFIG.newsHosts);
+  function isDistractingSite() {
+    return onHostList(CONFIG.distractionHosts);
   }
 
   function isQuietSite() {
@@ -1272,7 +1326,7 @@
   // along without a reload.
   function applyDisplayMode(displayMode) {
     if (state.mode === "pinned") return; // a blocked feed keeps its card
-    const wanted = displayMode === "all" || isGoogleSearch() || isNewsSite();
+    const wanted = displayMode === "all" || isGoogleSearch() || isDistractingSite();
     if (wanted && !isQuietSite()) {
       state.mode = "sheet";
       syncWithEnvironment();

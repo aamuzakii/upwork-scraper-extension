@@ -106,7 +106,7 @@ updateObligationTimeIcon();
 const OVERLAY_DISPLAY_KEY = 'productivityOverlayDisplayMode';
 const OVERLAY_DISPLAY_MODES = {
   all: 'Show flashcards on every website',
-  news: 'Show flashcards only on Google search and news sites',
+  news: 'Show flashcards only on distracting sites (social media, news, Google search)',
 };
 
 const ADD_CARD_MENU_ID = 'add-card';

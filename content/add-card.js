@@ -15,7 +15,7 @@
   // Key and values as in service-worker.js and content/productivity-overlay.js.
   const DISPLAY_KEY = "productivityOverlayDisplayMode";
   const DISPLAY_MODES = {
-    news: "Only Google search and news sites",
+    news: "Only distracting sites (social media, news, Google search)",
     all: "Every website",
   };
 

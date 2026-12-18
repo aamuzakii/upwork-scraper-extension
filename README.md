@@ -160,11 +160,13 @@ Working in Chrome does not prove it works on the phone:
 ## Productivity overlay
 
 Right-click the extension icon to choose where the flashcard sheet shows: on
-every website, or only on Google search results and news sites (the default). The
+every website, or only on Google search results and distracting sites (the default). The
 same choice is at the bottom of the "Add a flashcard" form, for Firefox on Android,
 which has no right-click menu.
-There is no way to turn it off. The news sites are the Indonesian ones listed in
-`newsHosts` at the top of `content/productivity-overlay.js`; add a domain there
+There is no way to turn it off. The distracting sites (social media, short videos,
+online stories, shopping and Indonesian news) are listed in `distractionHosts` at the
+top of `content/productivity-overlay.js`, and serious sites where it never opens (work,
+AI tools, government, banks) in `quietHosts`; add a domain there
 to cover another site. It hides only for a fullscreen video or a window too small
 to hold it, and comes back by itself. 
 The flashcards come from the Supabase table `anki_cards`. Its `deck` column is the
