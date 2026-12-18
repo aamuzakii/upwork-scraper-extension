@@ -9,7 +9,7 @@
     }
   },
   "manifest_version": 3,
-  "version": "5.11",
+  "version": "5.12",
   "description": "Create better Upwork UI",
   "browser_specific_settings": {
     "gecko": {
