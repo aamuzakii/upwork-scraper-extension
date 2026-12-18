@@ -30,8 +30,9 @@ zero. `front` is the term (`MRR`), `back` one plain sentence, `extra` a tiny exa
 these short; the user wants "nice to know", not lessons.
 
 There is also a `Quranic` deck: single Arabic words from the Quran. `front` is **one
-word only** (with vowel marks), `back` its meaning, `extra` transliteration, root and the
-surah:verse number. **Never put a whole verse, or a phrase of one, on any card or
+word only** (with vowel marks), `back` its meaning, `extra` three lines: the surah's name,
+chapter number, verse number, total verses and Meccan/Medinan; the transliteration and
+root; and "Context:", what the verse and the ones around it are about, in your own words. **Never put a whole verse, or a phrase of one, on any card or
 anywhere in this extension**: the user treats verses as sacred (a phone goes to the
 toilet), and a single word is not a verse.
 
