@@ -3,7 +3,7 @@
 //
 // The Anki categories alternate. Every 5th card is the to-do list, every 6th the zikr
 // reminder and every 7th the Quran reminder (see EXTRAS). A deck with nothing to show
-// is skipped, so a reminder stops once it is done. The turn is stored, so the rotation carries on
+// is skipped, so the zikr reminder stops once it is done. The turn is stored, so the rotation carries on
 // from page to page instead of starting over at the first category each time.
 //
 // It owns no cards: next(), grade(), remove() and toggle() all go to the deck the card came
