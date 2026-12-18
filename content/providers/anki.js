@@ -89,6 +89,19 @@
       fields: { front: "Term", back: "Meaning", extra: "Example" },
       style: WORD_STYLE,
     },
+    {
+      // Single Arabic words from the Quran. Never a whole verse: a card is one word,
+      // its meaning, and notes (transliteration, root, surah:verse number).
+      id: "anki-quranic",
+      deck: "Quranic",
+      fields: { front: "Arabic word", back: "Meaning", extra: "Notes" },
+      style: {
+        ...ANSWER_STYLE,
+        promptFont:
+          "500 clamp(34px, 10vw, 60px)/1.6 'Amiri', 'Noto Naskh Arabic', 'Scheherazade New', 'Geeza Pro', serif",
+        promptWeight: "500",
+      },
+    },
   ];
 
   const COLUMNS = [

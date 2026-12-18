@@ -29,6 +29,12 @@ There is also a `SaaS` deck: business, marketing and GTM terms for someone start
 zero. `front` is the term (`MRR`), `back` one plain sentence, `extra` a tiny example. Keep
 these short; the user wants "nice to know", not lessons.
 
+There is also a `Quranic` deck: single Arabic words from the Quran. `front` is **one
+word only** (with vowel marks), `back` its meaning, `extra` transliteration, root and the
+surah:verse number. **Never put a whole verse, or a phrase of one, on any card or
+anywhere in this extension**: the user treats verses as sacred (a phone goes to the
+toilet), and a single word is not a verse.
+
 Set only these four columns. The defaults make the card new and due. `deck` must be
 spelled exactly like this, or the card never shows. Use English unless it is clearly
 Chinese.

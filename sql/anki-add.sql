@@ -15,7 +15,7 @@ drop policy if exists "anon add anki cards" on public.anki_cards;
 create policy "anon add anki cards"
   on public.anki_cards for insert
   to anon with check (
-    deck in ('Chinese', 'English', 'SaaS')  -- CATEGORIES in content/providers/anki.js
+    deck in ('Chinese', 'English', 'SaaS', 'Quranic')  -- CATEGORIES in content/providers/anki.js
     and char_length(front) between 1 and 200
     and char_length(back) between 1 and 500
     and char_length(coalesce(extra, '')) <= 2000
