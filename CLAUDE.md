@@ -153,7 +153,8 @@ There is no test suite. Run `yarn build`, then `yarn web-ext lint --source-dir d
 which should report 0 errors. For behaviour, load `dist/` in headless Chrome with
 `--remote-debugging-pipe --enable-unsafe-extension-debugging` and the CDP command
 `Extensions.loadUnpacked`. Answer Supabase requests from a local fake server
-(`--host-resolver-rules`), so that tests never touch the real cards. Try the normal
+(`--host-resolver-rules`), so that tests never touch the real cards. The sheet does not
+open on `localhost` or other sites in `CONFIG.quietHosts`, so test on another host name. Try the normal
 sheet, a short window, and a blocked feed such as `instagram.com`.
 
 If something was not tested in real Firefox, tell the user so.

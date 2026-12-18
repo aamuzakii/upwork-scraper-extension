@@ -10,6 +10,7 @@
 //   2. Where it opens by itself is the user's choice, made in the extension
 //      icon's right-click menu (service-worker.js): every page, or only Google
 //      search results and the news sites in CONFIG.newsHosts. There is no "off".
+//      It never opens by itself on the work sites in CONFIG.quietHosts.
 //      Where it opens it is up from the moment the page loads and stays up.
 //      Blockers can pin() it on any site, whatever the choice.
 //   3. It gives way to real work. The sheet is hidden while a video is
@@ -137,6 +138,59 @@
       "thejakartapost.com",
       "jakartaglobe.id",
     ],
+    // Serious work: the sheet never opens by itself here, even with "every
+    // website" chosen. Subdomains are included, so "go.id" covers every
+    // Indonesian government site. Wins over newsHosts and Google search.
+    quietHosts: [
+      // Google work tools: Forms, Docs, Sheets and Slides are all docs.google.com.
+      "docs.google.com",
+      "drive.google.com",
+      "mail.google.com",
+      "calendar.google.com",
+      "meet.google.com",
+      "console.cloud.google.com",
+      // AI tools
+      "claude.ai",
+      "claude.com",
+      "chatgpt.com",
+      "openai.com",
+      "gemini.google.com",
+      "aistudio.google.com",
+      "notebooklm.google.com",
+      "perplexity.ai",
+      "copilot.microsoft.com",
+      // Government and official paperwork
+      "go.id", // e.g. pajak.go.id, imigrasi.go.id, bpjs-kesehatan.go.id
+      // Banking and payments
+      "klikbca.com",
+      "bca.co.id",
+      "bankmandiri.co.id",
+      "bni.co.id",
+      "bri.co.id",
+      "jenius.com",
+      "paypal.com",
+      "wise.com",
+      "stripe.com",
+      // Coding and work
+      "github.com",
+      "gitlab.com",
+      "stackoverflow.com",
+      "developer.mozilla.org",
+      "supabase.com",
+      "vercel.com",
+      "upwork.com",
+      "slack.com",
+      "notion.so",
+      "figma.com",
+      "linear.app",
+      "atlassian.net",
+      "zoom.us",
+      "teams.microsoft.com",
+      "outlook.office.com",
+      "outlook.live.com",
+      "localhost",
+      "127.0.0.1",
+    ],
     storageKey: "productivityOverlay",
     // "all" or "news"; anything else counts as "news". Written by
     // service-worker.js, so keep the key and values in sync with it.
@@ -260,11 +314,17 @@
     );
   }
 
-  function isNewsSite() {
+  function onHostList(list) {
     const hostname = location.hostname;
-    return CONFIG.newsHosts.some(
-      (suffix) => hostname === suffix || hostname.endsWith(`.${suffix}`)
-    );
+    return list.some((suffix) => hostname === suffix || hostname.endsWith(`.${suffix}`));
+  }
+
+  function isNewsSite() {
+    return onHostList(CONFIG.newsHosts);
+  }
+
+  function isQuietSite() {
+    return onHostList(CONFIG.quietHosts);
   }
 
   function isFullscreen() {
@@ -1212,7 +1272,8 @@
   // along without a reload.
   function applyDisplayMode(displayMode) {
     if (state.mode === "pinned") return; // a blocked feed keeps its card
-    if (displayMode === "all" || isGoogleSearch() || isNewsSite()) {
+    const wanted = displayMode === "all" || isGoogleSearch() || isNewsSite();
+    if (wanted && !isQuietSite()) {
       state.mode = "sheet";
       syncWithEnvironment();
       return;
