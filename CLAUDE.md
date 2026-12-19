@@ -23,7 +23,7 @@ heard, or "add to Anki". "Add to-do ..." goes in the to-do table.
 | `deck` | `English` | `Chinese` |
 | `front` | the word or idiom, or an Indonesian phrase to translate | hanzi |
 | `back` | short meaning, synonym or translation | pinyin with tone marks |
-| `extra` | the full sentence that was heard, plus all other notes | part of speech and meaning, e.g. `adj. · silly; stupid` |
+| `extra` | the full sentence that was heard, plus all other notes | part of speech and meaning, then every sentence it came from (see below) |
 
 There is also a `SaaS` deck: business, marketing and GTM terms for someone starting from
 zero. `front` is the term (`MRR`), `back` one plain sentence, `extra` a tiny example. Keep
@@ -71,6 +71,30 @@ returning id, front, back, extra;
    review progress is kept. If `removed_at` is set, the user removed it before; ask
    whether to bring it back.
 7. Reply with a short table of what was added, and anything changed or skipped.
+
+### Pasted Chinese text
+
+The user often pastes Chinese they met in real life: an app message, a notice, a
+document. Pasted Chinese with no instruction, or "add this to Anki", means: turn it into
+cards in the `Chinese` deck.
+
+- **Their level:** about 4 years of study, between HSK 4 and HSK 5. Most single words
+  are known; **what loses them is the sentence**: formal written words, grammar
+  patterns, and how the parts fit together. So the sentence matters more than the word.
+- **Which words:** pick words at about HSK 4 and above, formal or written-style words
+  (该, 其, 将, 仅, 无需, 如需, 现已…), and fixed patterns. Skip beginner words (电脑, 可能,
+  了解…) unless the sentence uses them in an unusual way, and say which were skipped.
+- **`front`:** the word or pattern, in simplified hanzi. **`back`:** pinyin with tone
+  marks, nothing else.
+- **`extra`:** part of speech and meaning on the first line. Then, after a blank line,
+  **every pasted sentence the word appears in, in full**, in quotes, each followed by an
+  English translation on the next line. For formal words and grammar, add one short
+  line on how it works in that sentence (e.g. `将 = 把: 将该工具设为… = set that tool to …`).
+  Never cut the sentence.
+- **Duplicates:** if the word is already in the deck, add the new sentence to its
+  `extra` and keep its scheduling, as in step 6 above.
+- Names of people or companies in the sentence follow rule 4. Product names that appear
+  in an interface message (Claude, GitHub) can stay.
 
 ### To-dos: table `public.todo`
 
