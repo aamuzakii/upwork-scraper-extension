@@ -16,7 +16,7 @@
 // once, in that order.
 //
 // Scheduler: Anki's classic SM-2-ish model, trimmed to four grades.
-//   new      -> learning, through the 1m/10m steps, then graduates to review
+//   new      -> learning, through the 10m/60m steps, then graduates to review
 //   learning -> relearns on Again, backs up a step on Hard, advances on Good
 //   review   -> Again lapses to relearn; Hard/Good/Easy multiply the interval
 //               by HARD_INTERVAL_MULT / ease / ease*EASY_BONUS
@@ -38,7 +38,7 @@
 
   const { request } = globalThis.productivityOverlaySupabase;
 
-  const NEW_PER_DAY = 10; // per category
+  const NEW_PER_DAY = 30; // per category
 
   const ANSWER_STYLE = {
     answerFont:
@@ -121,7 +121,9 @@
   ].join(",");
 
   // ---------- schedule constants (Anki defaults) ----------
-  const LEARNING_STEPS_MIN = [1, 10]; // minutes
+  // Longer than Anki's 1m/10m so a card does not come back in the same browsing
+  // burst: new + Good returns once after 60m, Again after 10m.
+  const LEARNING_STEPS_MIN = [10, 60]; // minutes
   const RELEARN_STEPS_MIN = [10]; // minutes
   const GRADUATING_INTERVAL_DAYS = 1;
   const EASY_INTERVAL_DAYS = 4;
