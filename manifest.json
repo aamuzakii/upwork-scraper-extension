@@ -82,6 +82,7 @@
         "https://threads.com/*"
       ],
       "js": [
+        "content/supabase-request.js",
         "content/threads.js"
       ],
       "run_at": "document_start"

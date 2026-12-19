@@ -170,6 +170,9 @@ const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_brZJLfUERmGBgXyyrL_tzQ_XqBbtnMj
 const SUPABASE_ALLOWED = {
   anki_cards: ['GET', 'POST', 'PATCH'],
   todo: ['GET', 'PATCH'],
+  extension_flags: ['GET'],
+  // sql/threads-daily-limit.sql
+  'rpc/threads_usage_today': ['POST'],
 };
 
 async function supabaseRequest({ table, method, params, body }) {
@@ -186,7 +189,8 @@ async function supabaseRequest({ table, method, params, body }) {
   };
   if (body) {
     headers['Content-Type'] = 'application/json';
-    headers.Prefer = 'return=minimal';
+    // A function call must return its result; a table write need not.
+    if (!table.startsWith('rpc/')) headers.Prefer = 'return=minimal';
   }
   try {
     const response = await fetch(url, {

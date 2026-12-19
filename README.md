@@ -198,32 +198,17 @@ a tick box. Run `sql/todo.sql` once to create the table,
 then add to-dos in the Supabase table editor. Anyone with the publishable key can
 read that table, so keep private things out of it.
 
-## Threads productivity flag
+## Threads: 10 minutes a day
 
-Threads is hidden by default. The `threads_access` flag in Supabase is the
-only thing that decides: enabled means Threads is shown, anything else means it
-is hidden. Create the table and row once in the Supabase SQL editor:
+Threads gets **10 minutes a day in total, shared by every device**, counted only while a
+Threads tab is on screen. After that, or if Supabase cannot be reached, the page becomes
+the full-page flashcard. The minutes reset at midnight, Indonesian western time (WIB).
 
-```sql
-create table public.extension_flags (
-  key text primary key,
-  enabled boolean not null default false
-);
-
-alter table public.extension_flags enable row level security;
-
-create policy "public can read extension flags"
-on public.extension_flags for select
-to anon
-using (true);
-
-insert into public.extension_flags (key, enabled)
-values ('threads_access', false)
-on conflict (key) do nothing;
-```
-
-Toggle `enabled` to `true` to permit Threads. If the flag is missing or the
-Supabase request fails, the site remains hidden.
+- The time is kept in Supabase by `threads_usage_today()`, set up by
+  `sql/threads-daily-limit.sql`. The public key can only add time, never take it away.
+- The `threads_access` row in `extension_flags` still overrides it: `enabled = true`
+  opens Threads with no limit. Set it in the Supabase table editor.
+- To see today's minutes: `select * from public.threads_usage order by day desc;`
 
 ## Rumah123 hydration timing
 
