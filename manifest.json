@@ -52,6 +52,7 @@
         "content/providers/todo.js",
         "content/providers/quran.js",
         "content/providers/zikr.js",
+        "content/providers/watch.js",
         "content/focus-page.js",
         "content/add-card.js"
       ],

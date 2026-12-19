@@ -61,6 +61,10 @@
 // @property {OverlayStyle} [style]  Overrides the deck's style for this card.
 // @property {boolean} [removable]  Show the Remove button for this card. Needs
 //   provider.remove().
+// @property {string} [image]  Picture URL shown above the prompt, e.g. a video
+//   thumbnail. Hidden if it fails to load (some sites' CSP block outside images).
+// @property {string} [imageGrade]  Grade id a click on the picture acts as, e.g.
+//   "watch", so the thumbnail works like that button.
 //
 // @typedef {Object} OverlayGrade
 // @property {string} id  Passed back to provider.grade(), e.g. "again".
@@ -550,6 +554,31 @@
       minHeight: "0",
     });
 
+    // Only used by cards with `image`.
+    const image = document.createElement("img");
+    image.className = "image";
+    image.alt = "";
+    image.referrerPolicy = "no-referrer";
+    css(image, {
+      display: "none",
+      flex: "0 1 auto",
+      minHeight: "0",
+      maxHeight: "55%",
+      maxWidth: "100%",
+      aspectRatio: "16 / 9",
+      objectFit: "cover",
+      borderRadius: "8px",
+      cursor: "pointer",
+    });
+    image.addEventListener("error", () => {
+      image.style.display = "none";
+    });
+    image.addEventListener("click", () => {
+      const grades = state.card?.grades ?? [];
+      const grade = grades.find((g) => g.id === state.card?.imageGrade);
+      if (grade) gradeCard(grade.id, grade.stay);
+    });
+
     const prompt = document.createElement("p");
     prompt.className = "prompt";
     css(prompt, {
@@ -602,7 +631,7 @@
       textAlign: "left",
     });
 
-    body.append(prompt, answer, detail, list);
+    body.append(image, prompt, answer, detail, list);
 
     // The footer holds the status line on its own row and the main button
     // centred beneath it, so the button sits in the middle of the sheet where
@@ -712,6 +741,7 @@
       maximize,
       remove,
       body,
+      image,
       prompt,
       answer,
       detail,
@@ -1093,6 +1123,13 @@
     syncRemoveButton(state.card);
     styleCurrentCard();
     state.refs.prompt.textContent = card?.prompt ?? "—";
+    if (card?.image) {
+      state.refs.image.src = card.image;
+      state.refs.image.style.display = "";
+    } else {
+      state.refs.image.removeAttribute("src");
+      state.refs.image.style.display = "none";
+    }
     state.refs.answer.textContent = card?.answer ?? "";
     state.refs.detail.textContent = card?.detail ?? "";
     state.refs.meta.textContent = composeMeta(card);
