@@ -10,38 +10,25 @@
   const overlay = globalThis.productivityOverlay;
   if (!overlay) return;
 
-  // ABC News In-depth (ABC Australia): https://www.youtube.com/@ABCNewsIndepth
+  // Foreign Correspondent, ABC Australia's international affairs programme, from
+  // https://www.youtube.com/@ABCNewsIndepth (full episodes of the last year or so).
+  const SHOW = "Foreign Correspondent";
   const VIDEOS = [
-    {
-      id: "Qo3SyeGHqqA",
-      title: "Trump's midterms: Democracy under threat in America",
-      show: "Four Corners",
-      length: "45 min",
-    },
-    {
-      id: "-h6XHqyzyjU",
-      title: "A blue tsunami sweeps the US midterms as Democrats take control of the House and Senate",
-      show: "7.30",
-      length: "34 min",
-    },
-    {
-      id: "bcXMg4bjevA",
-      title: "What caused the catastrophic Republican midterm election losses?",
-      show: "Planet America",
-      length: "32 min",
-    },
-    {
-      id: "Wn3CIolCZXI",
-      title: "How the US midterms will shape Donald Trump's final two years in power",
-      show: "7.30",
-      length: "11 min",
-    },
-    {
-      id: "ZFYeNMjPuPE",
-      title: "How a series of scandals is shaping the 2026 US midterm election campaigns",
-      show: "Planet America",
-      length: "32 min",
-    },
+    { id: "gb0bFbEI6Uo", title: "Can Andy Burnham deliver on his radical vision for Britain?", length: "31 min" },
+    { id: "CJTK9dazMSE", title: "Surviving sin city: Sex and death in Thailand's tourist paradise", length: "31 min" },
+    { id: "KErmR9e9xFw", title: "Who will save Lebanon?", length: "32 min" },
+    { id: "T0cmWnGID2k", title: "Could the South China Sea become the next global battleground?", length: "30 min" },
+    { id: "uqfum3s4hag", title: "Norway's New Oil: How Norway sold the world on salmon", length: "30 min" },
+    { id: "sovr-Lxslhc", title: "How China is already living in an EV future", length: "30 min" },
+    { id: "Y0NYde-5Ivo", title: "Is it Game Over For MBS's Trillion Dollar Dream in Saudi Arabia?", length: "31 min" },
+    { id: "Abi8Gpl0g4E", title: "The battle to make New York liveable again", length: "30 min" },
+    { id: "bWTbV-Mt9qA", title: "Braving Ireland's monstrous big waves", length: "30 min" },
+    { id: "nxnq3JYUSlQ", title: "Ruptured NATO, Looming Russia and Denmark's Military Surge", length: "30 min" },
+    { id: "ewnorRepsno", title: "Crumbling Giants: The Ancient Alpine towns of Switzerland under Threat", length: "30 min" },
+    { id: "NXuOYx6IsPA", title: "Inside the Prabowo Era: Indonesia's Democratic Test", length: "30 min" },
+    { id: "A8U2p8CqJ00", title: "Trump's America through Australian Eyes", length: "30 min" },
+    { id: "WyAHknq_5hQ", title: "The uncomfortable truth behind your cup of tea", length: "29 min" },
+    { id: "3DyYzr-OcKI", title: "Is Mass Tourism Ruining Barcelona and Ibiza?", length: "29 min" },
   ];
 
   let lastIndex = -1;
@@ -56,8 +43,8 @@
       image: `https://i.ytimg.com/vi/${video.id}/mqdefault.jpg`,
       imageGrade: "watch",
       prompt: video.title,
-      answer: `${video.show} · ${video.length}`,
-      meta: "Watch · ABC News In-depth",
+      answer: `${SHOW} · ${video.length}`,
+      meta: "Watch · ABC Australia",
       upfront: true,
       url: `https://www.youtube.com/watch?v=${video.id}`,
       grades: [
