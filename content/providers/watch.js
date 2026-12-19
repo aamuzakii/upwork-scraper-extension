@@ -29,6 +29,17 @@
     { id: "A8U2p8CqJ00", title: "Trump's America through Australian Eyes", length: "30 min" },
     { id: "WyAHknq_5hQ", title: "The uncomfortable truth behind your cup of tea", length: "29 min" },
     { id: "3DyYzr-OcKI", title: "Is Mass Tourism Ruining Barcelona and Ibiza?", length: "29 min" },
+    // The 10 most viewed episodes on YouTube that were not above, all time.
+    { id: "M2IQuXbExjU", title: "Inside Mexico's Most Powerful Drug Cartel", length: "31 min" },
+    { id: "cBYryDFLO4Y", title: "Is Thailand the New Weed Capital of the World?", length: "30 min" },
+    { id: "autMHvj3exA", title: "This Concrete Dome Holds A Leaking Toxic Timebomb", length: "42 min" },
+    { id: "qLidxfL8q1Q", title: "Saudis have been Abandoning their Kids Abroad, Now the Children want Answers", length: "30 min" },
+    { id: "DU37axiV2Iw", title: "Life Inside Bali's Infamous Kerobokan Prison", length: "32 min" },
+    { id: "IFpZZZLSYh4", title: "Why is Japan Fortifying its Small Islands, and why is it such a big deal?", length: "30 min" },
+    { id: "SORthIsoLP0", title: "Living Lonely and Loveless in Japan", length: "30 min" },
+    { id: "DjuU57sCLoo", title: "Cartels, Tariffs and Fentanyl, the US-Mexico Border Showdown Investigated", length: "30 min" },
+    { id: "bB3kuuBPVys", title: "The environmental disaster fuelled by used clothes and fast fashion", length: "30 min" },
+    { id: "3QjufrxigE4", title: "Going Undercover In Venezuela", length: "28 min" },
   ];
 
   let lastIndex = -1;
