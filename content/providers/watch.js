@@ -3,6 +3,8 @@
 // Each card shows the video's thumbnail, title and show, with two buttons:
 //   - "Watch" (or a tap on the thumbnail) opens it in a new tab. The card stays.
 //   - "Next" offers another one.
+// The overlay's "Remove" button (top right, two taps) hides a video for good. The
+// hidden ids are kept in this browser's storage, so each device has its own.
 // The list is hard-coded below for now. Add a video by its YouTube id (the part
 // after "v=" in the link).
 
@@ -42,15 +44,38 @@
     { id: "3QjufrxigE4", title: "Going Undercover In Venezuela", length: "28 min" },
   ];
 
-  let lastIndex = -1;
+  const HIDDEN_KEY = "productivityOverlayWatchHidden"; // array of video ids
 
-  function next() {
+  let lastId = null;
+
+  async function hiddenIds() {
+    try {
+      const stored = (await chrome.storage.local.get(HIDDEN_KEY))[HIDDEN_KEY];
+      return new Set(Array.isArray(stored) ? stored : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  async function next() {
+    const hidden = await hiddenIds();
+    const videos = VIDEOS.filter((video) => !hidden.has(video.id));
+    if (videos.length === 0) {
+      return {
+        prompt: "No videos left",
+        detail: "Every video here was removed. Add more in content/providers/watch.js.",
+        meta: "Watch",
+        empty: true,
+        upfront: true,
+      };
+    }
     // Any but the one just shown, so "Next" always changes something.
-    let index = Math.floor(Math.random() * VIDEOS.length);
-    if (VIDEOS.length > 1 && index === lastIndex) index = (index + 1) % VIDEOS.length;
-    lastIndex = index;
-    const video = VIDEOS[index];
+    const choices = videos.length > 1 ? videos.filter((video) => video.id !== lastId) : videos;
+    const video = choices[Math.floor(Math.random() * choices.length)];
+    lastId = video.id;
     return {
+      videoId: video.id,
+      removable: true,
       image: `https://i.ytimg.com/vi/${video.id}/mqdefault.jpg`,
       imageGrade: "watch",
       prompt: video.title,
@@ -70,6 +95,13 @@
     if (gradeId === "watch") window.open(card.url, "_blank", "noopener");
   }
 
+  // Hides the video for good. The overlay waits for this and then shows the next one.
+  async function remove(card) {
+    const hidden = await hiddenIds();
+    hidden.add(card.videoId);
+    await chrome.storage.local.set({ [HIDDEN_KEY]: [...hidden] });
+  }
+
   overlay.registerProvider({
     id: "watch",
     title: "Watch",
@@ -79,5 +111,6 @@
     },
     next,
     grade,
+    remove,
   });
 })();
