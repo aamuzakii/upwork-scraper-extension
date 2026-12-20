@@ -5,6 +5,10 @@
 //   - "Next" offers another one.
 // The overlay's "Remove" button (top right, two taps) hides a video for good. The
 // hidden ids are kept in this browser's storage, so each device has its own.
+//
+// Your own videos: MP4s uploaded to the Supabase Storage bucket "overlay-videos"
+// (sql/overlay-videos.sql) are listed by themselves and play inside the card. The
+// file name, without ".mp4", is the title.
 // The list is hard-coded below for now. Add a video by its YouTube id (the part
 // after "v=" in the link).
 
@@ -46,6 +50,56 @@
 
   const HIDDEN_KEY = "productivityOverlayWatchHidden"; // array of video ids
 
+  // Public links to Storage files need the project URL, as in service-worker.js.
+  const STORAGE_PUBLIC_URL =
+    "https://gxilidqhjdtnsnvuxjse.supabase.co/storage/v1/object/public/overlay-videos/";
+
+  // Asked once per page; an empty list if the bucket cannot be read.
+  let clipsPromise = null;
+
+  function clips() {
+    clipsPromise ??= (async () => {
+      try {
+        const response = await globalThis.productivityOverlaySupabase.request(
+          "storage/overlay-videos",
+          {
+            method: "POST",
+            body: { prefix: "", limit: 200, sortBy: { column: "name", order: "asc" } },
+          }
+        );
+        if (!response.ok || !Array.isArray(response.data)) return [];
+        return response.data
+          .filter((file) => file.id && /\.(mp4|webm)$/i.test(file.name))
+          .map((file) => ({
+            id: `file:${file.name}`,
+            file: file.name,
+            title: file.name.replace(/\.(mp4|webm)$/i, "").replace(/[_-]+/g, " "),
+          }));
+      } catch (error) {
+        console.warn("[watch] could not list your videos:", error);
+        return [];
+      }
+    })();
+    return clipsPromise;
+  }
+
+  function clipCard(clip) {
+    const url = STORAGE_PUBLIC_URL + encodeURIComponent(clip.file);
+    return {
+      videoId: clip.id,
+      removable: true,
+      video: url,
+      prompt: clip.title,
+      meta: "Watch · your video",
+      upfront: true,
+      url,
+      grades: [
+        { id: "watch", label: "Open in tab", tone: "good", stay: true },
+        { id: "next", label: "Next", tone: "ok" },
+      ],
+    };
+  }
+
   let lastId = null;
 
   async function hiddenIds() {
@@ -59,7 +113,7 @@
 
   async function next() {
     const hidden = await hiddenIds();
-    const videos = VIDEOS.filter((video) => !hidden.has(video.id));
+    const videos = [...VIDEOS, ...(await clips())].filter((video) => !hidden.has(video.id));
     if (videos.length === 0) {
       return {
         prompt: "No videos left",
@@ -73,6 +127,7 @@
     const choices = videos.length > 1 ? videos.filter((video) => video.id !== lastId) : videos;
     const video = choices[Math.floor(Math.random() * choices.length)];
     lastId = video.id;
+    if (video.file) return clipCard(video);
     return {
       videoId: video.id,
       removable: true,

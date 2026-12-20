@@ -65,6 +65,8 @@
 //   thumbnail. Hidden if it fails to load (some sites' CSP block outside images).
 // @property {string} [imageGrade]  Grade id a click on the picture acts as, e.g.
 //   "watch", so the thumbnail works like that button.
+// @property {string} [video]  Video file URL, played in the card with the browser's
+//   own controls. Hidden if it fails to load (some sites' CSP block outside media).
 //
 // @typedef {Object} OverlayGrade
 // @property {string} id  Passed back to provider.grade(), e.g. "again".
@@ -387,8 +389,11 @@
     return onHostList(CONFIG.quietHosts);
   }
 
+  // The page went fullscreen, e.g. its own video. A video in the card going
+  // fullscreen does not count, or the sheet would hide the video it is showing.
   function isFullscreen() {
-    return Boolean(document.fullscreenElement);
+    const element = document.fullscreenElement;
+    return Boolean(element) && element !== state.host;
   }
 
   function isTooSmall() {
@@ -579,6 +584,25 @@
       if (grade) gradeCard(grade.id, grade.stay);
     });
 
+    // Only used by cards with `video`.
+    const video = document.createElement("video");
+    video.className = "video";
+    video.controls = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+    css(video, {
+      display: "none",
+      flex: "0 1 auto",
+      minHeight: "0",
+      maxHeight: "60%",
+      maxWidth: "100%",
+      borderRadius: "8px",
+      background: "#000",
+    });
+    video.addEventListener("error", () => {
+      if (video.getAttribute("src")) video.style.display = "none";
+    });
+
     const prompt = document.createElement("p");
     prompt.className = "prompt";
     css(prompt, {
@@ -631,7 +655,7 @@
       textAlign: "left",
     });
 
-    body.append(image, prompt, answer, detail, list);
+    body.append(image, video, prompt, answer, detail, list);
 
     // The footer holds the status line on its own row and the main button
     // centred beneath it, so the button sits in the middle of the sheet where
@@ -742,6 +766,7 @@
       remove,
       body,
       image,
+      video,
       prompt,
       answer,
       detail,
@@ -1123,6 +1148,17 @@
     syncRemoveButton(state.card);
     styleCurrentCard();
     state.refs.prompt.textContent = card?.prompt ?? "—";
+    const { video } = state.refs;
+    if (card?.video) {
+      video.src = card.video;
+      video.style.display = "";
+    } else if (video.getAttribute("src")) {
+      // Stop the last one playing and drop it.
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+      video.style.display = "none";
+    }
     if (card?.image) {
       state.refs.image.src = card.image;
       state.refs.image.style.display = "";
