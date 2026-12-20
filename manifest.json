@@ -122,6 +122,17 @@
     },
     {
       "matches": [
+        "https://www.tiktok.com/*",
+        "https://tiktok.com/*",
+        "https://m.tiktok.com/*"
+      ],
+      "js": [
+        "content/tiktok-blocker.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
         "https://www.linkedin.com/*",
         "https://linkedin.com/*"
       ],
