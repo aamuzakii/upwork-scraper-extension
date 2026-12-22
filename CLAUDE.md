@@ -15,6 +15,7 @@ needs no confirmation. Pick the file for the kind of text, then follow it:
 | Chinese text, of any length, with or without an instruction | `docs/cards/chinese.md` |
 | An English word, idiom or sentence heard, `F:` / `B:` pairs, or an Indonesian phrase | `docs/cards/english.md` |
 | A business, marketing, GTM or SaaS term | `docs/cards/saas.md` |
+| A software engineering term (code, tools, architecture) | `docs/cards/swe.md` |
 | An Arabic word from the Quran, or "Quranic vocab" | `docs/cards/quranic.md` |
 | "Add to-do …" | `docs/cards/todo.md` |
 

@@ -21,6 +21,7 @@ for a feed, I should land on something that is fun and also leaves me better off
 | Native-level English | I want to speak like a native, starting with the idioms my colleagues use | Working: English deck |
 | English news | Part of learning English: US politicians are hilarious to watch, and I pick up the expressions they use every day | Idea |
 | SaaS and GTM | I want to become a solo SaaS founder or a GTM engineer, starting from zero in marketing | Working: SaaS deck |
+| Software engineering | Terms I meet at work and in code | Working: SWE deck |
 | IT certification | Learning that also helps my work | Idea |
 | Quranic Arabic | I want to learn it | Idea |
 
