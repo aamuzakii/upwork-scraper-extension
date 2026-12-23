@@ -169,7 +169,7 @@ const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_brZJLfUERmGBgXyyrL_tzQ_XqBbtnMj
 // What pages may ask for. Anything else is refused.
 const SUPABASE_ALLOWED = {
   anki_cards: ['GET', 'POST', 'PATCH'],
-  todo: ['GET', 'PATCH'],
+  todo: ['GET', 'POST', 'PATCH'],
   extension_flags: ['GET'],
   // sql/threads-daily-limit.sql
   'rpc/threads_usage_today': ['POST'],

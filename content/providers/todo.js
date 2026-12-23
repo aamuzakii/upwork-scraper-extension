@@ -2,8 +2,8 @@
 //
 // Shows every open to-do as one list with tick boxes, as a reminder of what is
 // waiting while you scroll. Ticking sets done_at; unticking clears it again, and
-// a ticked one is gone the next time the list loads. To-dos are added in the
-// Supabase table editor, not here.
+// a ticked one is gone the next time the list loads. The overlay's "+ To-do"
+// button adds one through add() (needs sql/todo-add.sql).
 //
 // Like the Anki provider, next() never throws: a failure becomes a card that
 // says what is wrong.
@@ -12,6 +12,7 @@
   const overlay = globalThis.productivityOverlay;
   if (!overlay) return;
 
+  const MAX_LENGTH = { title: 200, notes: 2000 }; // as in sql/todo-add.sql
   const MAX_OPEN = 100; // plenty for one list, and it bounds the download
 
   // Ticks still being saved. Loading the list waits for them, or it would show a
@@ -57,7 +58,7 @@
     if (open.length === 0) {
       return {
         prompt: "Nothing to do",
-        detail: "Add rows to the todo table in Supabase.",
+        detail: "Add something with the + To-do button.",
         meta: "To-do · all done",
         empty: true,
         upfront: true,
@@ -81,10 +82,42 @@
     await write;
   }
 
+  // Throws an Error whose message can be shown.
+  async function add({ title, notes }) {
+    // Refuse rather than cut, so the end of a paste is not lost unnoticed.
+    for (const [name, text] of Object.entries({ title, notes })) {
+      if (text.length > MAX_LENGTH[name]) {
+        throw new Error(
+          `The ${name} is too long: ${text.length} of ${MAX_LENGTH[name]} characters.`
+        );
+      }
+    }
+    const response = await globalThis.productivityOverlaySupabase.request("todo", {
+      method: "POST",
+      body: { title, notes: notes || null },
+    });
+    if (response.ok) return;
+    console.warn("[todo] add failed:", response.status, response.data);
+    throw new Error(
+      response.status === 401 || response.status === 403
+        ? "Supabase does not allow adding to-dos yet — run sql/todo-add.sql."
+        : `Could not save the to-do (Supabase returned ${response.status}).`
+    );
+  }
+
   overlay.registerProvider({
     id: "todo",
     title: "To-do",
     next: nextTodo,
     toggle,
+    add: {
+      label: "+ To-do",
+      heading: "Add a to-do",
+      fields: [
+        { name: "title", label: "To-do", required: true },
+        { name: "notes", label: "Notes or link (optional)", multiline: true },
+      ],
+      save: add,
+    },
   });
 })();

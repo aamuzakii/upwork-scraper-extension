@@ -1,7 +1,8 @@
 -- To-do list for the productivity overlay (content/providers/todo.js).
 --
--- Run this once in the Supabase SQL editor. Then add to-dos as rows in the table
--- editor: only `title` is needed.
+-- Run this once in the Supabase SQL editor, then sql/todo-add.sql, which lets the
+-- overlay add to-dos. They can also be added as rows in the table editor: only
+-- `title` is needed.
 --
 -- WARNING: the extension reads this with the publishable key, which is in the
 -- repo and in the extension. Anyone who has that key can read every row here and
@@ -19,7 +20,7 @@ create table if not exists public.todo (
 alter table public.todo enable row level security;
 
 -- The extension may read open and done rows, and change done_at only. It cannot
--- add, reword or delete a to-do.
+-- reword or delete a to-do. Adding is allowed by sql/todo-add.sql.
 revoke all on public.todo from anon;
 grant select on public.todo to anon;
 grant update (done_at) on public.todo to anon;

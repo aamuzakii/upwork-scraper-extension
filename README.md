@@ -197,9 +197,9 @@ the feed never loads and the card is the whole page.
 
 Click the name at the top of the sheet to cycle through Mix, Chinese, English, SaaS and
 To-do; the choice is remembered. To-do lists every open row of the Supabase `todo` table with
-a tick box. Run `sql/todo.sql` once to create the table,
-then add to-dos in the Supabase table editor. Anyone with the publishable key can
-read that table, so keep private things out of it.
+a tick box. The **+ To-do** button in the left corner of the sheet, there on
+every deck, adds one. Run `sql/todo.sql` once to create the table, then `sql/todo-add.sql`
+to let that button save. Anyone with the publishable key can read and add to that table, so keep private things out of it.
 
 ## Threads: 10 minutes a day
 
