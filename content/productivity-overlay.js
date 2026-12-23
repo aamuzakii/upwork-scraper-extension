@@ -61,6 +61,8 @@
 // @property {OverlayStyle} [style]  Overrides the deck's style for this card.
 // @property {boolean} [removable]  Show the Remove button for this card. Needs
 //   provider.remove().
+// @property {string} [sourceId]  Id of the deck the card came from, set by a deck
+//   that shows other decks' cards (mix.js).
 // @property {string} [image]  Picture URL shown above the prompt, e.g. a video
 //   thumbnail. Hidden if it fails to load (some sites' CSP block outside images).
 // @property {string} [imageGrade]  Grade id a click on the picture acts as, e.g.
@@ -95,6 +97,15 @@
 //   throws.
 // @property {(itemId: any, checked: boolean, card: OverlayCard) => Promise<void>} [toggle]
 //   Saves a tick on a card with `items`. If it throws, the box goes back.
+// @property {OverlayAdd} [add]  Puts a button in the header, on every deck, that
+//   opens a small form for adding something to this one.
+//
+// @typedef {Object} OverlayAdd
+// @property {string} label  Header button text, e.g. "+ To-do".
+// @property {string} heading  Title of the form.
+// @property {{name: string, label: string, required?: boolean, multiline?: boolean}[]} fields
+// @property {(values: Object<string, string>) => Promise<void>} save  Gets the
+//   trimmed text by field name. If it throws, the form shows the error's message.
 
 (() => {
   const GLOBAL_KEY = "productivityOverlay";
@@ -472,10 +483,11 @@
     // Remove button. There is still no × and no minimize.
     const header = document.createElement("header");
     css(header, {
-      position: "relative",
-      display: "flex",
+      // The deck name stays centred, and is what gives way on a narrow phone.
+      display: "grid",
+      gridTemplateColumns: "1fr minmax(0, auto) 1fr",
       alignItems: "center",
-      justifyContent: "center",
+      gap: "6px",
       flex: "0 0 auto",
     });
 
@@ -507,8 +519,9 @@
     remove.className = "remove";
     css(remove, {
       display: "none",
-      position: "absolute",
-      right: "0",
+      gridColumn: "3",
+      justifySelf: "end",
+      whiteSpace: "nowrap",
       font: `11px/1.4 ${FONT_STACK}`,
       padding: "3px 10px",
       border: `1px solid ${COLORS.border}`,
@@ -526,8 +539,6 @@
     maximize.className = "maximize";
     maximize.textContent = "Maximize";
     css(maximize, {
-      position: "absolute",
-      left: "0",
       font: `11px/1.4 ${FONT_STACK}`,
       padding: "3px 10px",
       border: `1px solid ${COLORS.border}`,
@@ -537,7 +548,14 @@
       cursor: "pointer",
     });
     maximize.addEventListener("click", () => setMaximized(!state.maximized));
-    header.append(maximize, title, remove);
+
+    // Maximize, then the add button of each deck that has one.
+    const corner = document.createElement("div");
+    css(corner, { display: "flex", gap: "6px", whiteSpace: "nowrap" });
+    const addButtons = document.createElement("div");
+    css(addButtons, { display: "flex", gap: "6px" });
+    corner.append(maximize, addButtons);
+    header.append(corner, title, remove);
 
     const body = document.createElement("div");
     body.className = "body";
@@ -739,6 +757,7 @@
       handle,
       title,
       maximize,
+      addButtons,
       remove,
       body,
       image,
@@ -754,6 +773,7 @@
     };
     // The registry may already have an active deck (it registers before any
     // UI exists), so paint from it now rather than trusting the defaults.
+    renderAddButtons();
     syncToActiveProvider();
     return true;
   }
@@ -1035,6 +1055,156 @@
     return row;
   }
 
+  // ---------- adding to a deck ----------
+
+  function renderAddButtons() {
+    const { addButtons, maximize } = state.refs;
+    if (!addButtons) return;
+    addButtons.textContent = "";
+    for (const [id, { add }] of providers) {
+      if (!add) continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "add";
+      button.textContent = add.label;
+      button.style.cssText = maximize.style.cssText;
+      button.style.display = "";
+      button.style.color = COLORS.accent;
+      button.addEventListener("click", () => openAddForm(id));
+      addButtons.append(button);
+    }
+  }
+
+  // A modal <dialog> near the top of the screen: the sheet is too short for a
+  // form, and a phone's keyboard would cover it.
+  function openAddForm(providerId) {
+    const { add } = providers.get(providerId);
+    const dialog = document.createElement("dialog");
+    dialog.className = "add-form";
+    css(dialog, {
+      pointerEvents: "auto", // the host lets clicks through
+      width: "min(440px, calc(100vw - 32px))",
+      margin: "24px auto auto",
+      boxSizing: "border-box",
+      padding: "18px",
+      border: `1px solid ${COLORS.border}`,
+      borderRadius: "12px",
+      background: COLORS.background,
+      color: COLORS.text,
+      font: `14px/1.5 ${FONT_STACK}`,
+      textAlign: "left",
+    });
+    // Typing must not trigger the site's shortcuts, nor Escape restore the sheet.
+    for (const type of ["keydown", "keypress", "keyup"]) {
+      dialog.addEventListener(type, (event) => event.stopPropagation());
+    }
+
+    const form = document.createElement("form");
+    css(form, { display: "flex", flexDirection: "column", gap: "12px", margin: "0" });
+    const heading = document.createElement("h2");
+    heading.textContent = add.heading;
+    css(heading, { margin: "0", fontSize: "17px" });
+    form.append(heading);
+
+    const controls = {};
+    for (const field of add.fields) {
+      const label = document.createElement("label");
+      label.textContent = field.label;
+      css(label, { color: COLORS.muted, fontSize: "13px" });
+      const control = document.createElement(field.multiline ? "textarea" : "input");
+      control.name = field.name;
+      control.required = Boolean(field.required);
+      control.autocomplete = "off";
+      css(control, {
+        display: "block",
+        width: "100%",
+        boxSizing: "border-box",
+        marginTop: "4px",
+        padding: "9px 10px",
+        font: `16px/1.4 ${FONT_STACK}`, // smaller makes some phones zoom in
+        border: `1px solid ${COLORS.border}`,
+        borderRadius: "8px",
+        background: COLORS.surface,
+        color: COLORS.text,
+        colorScheme: "dark",
+        resize: "vertical",
+      });
+      label.append(control);
+      form.append(label);
+      controls[field.name] = control;
+    }
+
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    css(status, { margin: "0", minHeight: "21px", fontSize: "13px" });
+    const say = (text, ok) => {
+      status.textContent = text;
+      status.style.color = ok ? "#4ade80" : "#fca5a5";
+    };
+
+    const close = makeButton("Close");
+    css(close, { background: COLORS.surface, color: COLORS.text });
+    close.addEventListener("click", () => dialog.close());
+    const save = makeButton("Add");
+    save.type = "submit";
+    const buttons = document.createElement("div");
+    css(buttons, { display: "flex", justifyContent: "flex-end", gap: "8px" });
+    buttons.append(close, save);
+    form.append(status, buttons);
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (save.disabled) return; // still saving the last one
+      const values = {};
+      for (const [name, control] of Object.entries(controls)) {
+        values[name] = control.value.trim();
+      }
+      const missing = add.fields.find((f) => f.required && !values[f.name]);
+      if (missing) {
+        say(`Fill in “${missing.label}”.`, false);
+        return;
+      }
+      save.disabled = true;
+      say("Saving…", true);
+      try {
+        await add.save(values);
+        // Stay open and empty, ready for the next one.
+        form.reset();
+        say(`Added “${values[add.fields[0].name]}”.`, true);
+        controls[add.fields[0].name].focus();
+        refreshAfterAdd(providerId);
+      } catch (error) {
+        say(error.message, false);
+      }
+      save.disabled = false;
+    });
+
+    dialog.addEventListener("close", () => dialog.remove());
+    dialog.append(form);
+    state.shadow.append(dialog);
+    dialog.showModal();
+    controls[add.fields[0].name].focus();
+  }
+
+  // Bring the new item into view if its deck is the one showing. A list shown by
+  // Mix is reloaded in place, because asking Mix for a card would move it on.
+  async function refreshAfterAdd(providerId) {
+    if (state.activeProviderId === providerId) {
+      renderCard();
+      return;
+    }
+    const card = state.card;
+    if (card?.sourceId !== providerId || !card.items) return;
+    try {
+      const { items } = await providers.get(providerId).next();
+      if (!items || state.card !== card) return;
+      state.card = { ...card, items };
+      renderItems(state.card);
+    } catch (error) {
+      console.warn("[overlay] could not refresh the list:", error);
+    }
+  }
+
   // ---------- removing a card ----------
 
   // Removing takes two clicks on the same button: the first only arms it.
@@ -1228,7 +1398,10 @@
       panel.setAttribute("aria-hidden", "true");
     }
     // Hand focus back to the page if the sheet had it.
-    if (state.shadow?.activeElement) state.shadow.activeElement.blur();
+    // The add form is not part of the sheet: a phone's keyboard can make the
+    // window "too small", and blurring would close the keyboard again.
+    const focused = state.shadow?.activeElement;
+    if (focused && panel?.contains(focused)) focused.blur();
     positionHandle();
   }
 
@@ -1317,7 +1490,9 @@
       grade: typeof provider.grade === "function" ? provider.grade : null,
       remove: typeof provider.remove === "function" ? provider.remove : null,
       toggle: typeof provider.toggle === "function" ? provider.toggle : null,
+      add: provider.add ?? null,
     });
+    renderAddButtons();
 
     // A stored preference wins; otherwise the first registration becomes active.
     if (!state.activeProviderId || provider.id === state.preferredProviderId) {
