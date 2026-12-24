@@ -56,6 +56,9 @@
 // @property {{id: any, label: string, note?: string}[]} [items]  Show a list with
 //   tick boxes instead of a prompt. Needs provider.toggle(). The main button only
 //   shows if the card also sets nextLabel.
+// @property {{change: (by: number) => Promise<number>, unit: string}} [counter]  Show
+//   a number between a minus and a plus button. change() gets 1 or -1, or 0 to only
+//   read, and gives the new number.
 // @property {boolean} [empty]  Not a real card but a message that the deck has
 //   nothing to show. content/providers/mix.js skips these.
 // @property {OverlayStyle} [style]  Overrides the deck's style for this card.
@@ -674,7 +677,18 @@
       textAlign: "left",
     });
 
-    body.append(image, video, prompt, answer, detail, list);
+    // Only used by cards with a `counter`.
+    const counter = document.createElement("div");
+    counter.className = "counter";
+    css(counter, {
+      display: "none",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: "16px",
+      flex: "0 0 auto",
+    });
+
+    body.append(image, video, prompt, answer, detail, list, counter);
 
     // The footer holds the status line on its own row and the main button
     // centred beneath it, so the button sits in the middle of the sheet where
@@ -791,6 +805,7 @@
       answer,
       detail,
       list,
+      counter,
       meta,
       primary,
       gradeRow,
@@ -985,6 +1000,79 @@
       );
     }
     if (!stay) renderCard();
+  }
+
+  // ---------- counter ----------
+
+  function renderCounter(card) {
+    const { counter } = state.refs;
+    counter.textContent = "";
+    counter.style.display = card?.counter ? "flex" : "none";
+    if (!card?.counter) return;
+
+    const { change, unit } = card.counter;
+    let value = null; // unknown until it is loaded
+    let waiting = 0;
+    let queue = Promise.resolve(); // one save at a time, so they land in order
+
+    const makeStep = (text, label, by) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = text;
+      button.setAttribute("aria-label", label);
+      css(button, {
+        width: "40px",
+        height: "40px",
+        padding: "0",
+        border: "none",
+        borderRadius: "50%",
+        background: COLORS.surface,
+        color: COLORS.text,
+        font: `600 22px/1 ${FONT_STACK}`,
+        cursor: "pointer",
+      });
+      button.addEventListener("click", () => {
+        value += by; // shown at once; corrected by the answer
+        send(by);
+      });
+      return button;
+    };
+    const minus = makeStep("−", "One less", -1);
+    const plus = makeStep("+", "One more", 1);
+    const number = document.createElement("span");
+    number.setAttribute("role", "status");
+    css(number, { minWidth: "110px", textAlign: "center", fontSize: "17px" });
+
+    function paint() {
+      number.textContent = `${value ?? "–"} ${unit}`;
+      minus.disabled = !value;
+      plus.disabled = value === null;
+      for (const button of [minus, plus]) button.style.opacity = button.disabled ? "0.4" : "1";
+    }
+
+    function send(by) {
+      waiting++;
+      paint();
+      queue = queue.then(async () => {
+        let result;
+        try {
+          result = await change(by);
+        } catch (error) {
+          console.warn("[overlay] counter failed:", error);
+          if (state.card === card) {
+            state.refs.meta.textContent = by ? "Could not save that — try again" : "Could not load the number";
+          }
+          if (by) value -= by;
+        }
+        waiting--;
+        // While more taps wait to be saved, the number on screen is ahead of this one.
+        if (result !== undefined && waiting === 0) value = result;
+        paint();
+      });
+    }
+
+    counter.append(minus, number, plus);
+    send(0);
   }
 
   // ---------- tick-box lists ----------
@@ -1350,6 +1438,7 @@
     // Graded cards still start hidden; the buttons only appear on reveal.
     renderGrades(null);
     renderItems(card);
+    renderCounter(card);
     if (card?.items) return;
     if (card?.upfront) revealAnswer();
     else fitCard();

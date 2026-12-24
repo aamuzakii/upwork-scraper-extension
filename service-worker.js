@@ -173,6 +173,8 @@ const SUPABASE_ALLOWED = {
   extension_flags: ['GET'],
   // sql/threads-daily-limit.sql
   'rpc/threads_usage_today': ['POST'],
+  // sql/quran-pages.sql
+  'rpc/quran_pages_today': ['POST'],
   // Lists the files in a Storage bucket (sql/overlay-videos.sql).
   'storage/overlay-videos': ['POST'],
 };
