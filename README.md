@@ -211,6 +211,12 @@ a tick box. The **+ To-do** button in the left corner of the sheet, there on
 every deck, adds one. Run `sql/todo.sql` once to create the table, then `sql/todo-add.sql`
 to let that button save. Anyone with the publishable key can read and add to that table, so keep private things out of it.
 
+Two decks offer videos from the Supabase table `videos`, set up by `sql/videos.sql`:
+**Watch** (`category` = `english`) and **Lectures** (`lecture`, religious lectures). In Mix
+each gets every eighth card, so they are balanced. Add a video as a row; no release is
+needed. Remove sets `removed_at`, which hides the video on every device but keeps the row.
+Your own MP4s, in the Storage bucket of `sql/overlay-videos.sql`, also play in Watch.
+
 ## Threads: 10 minutes a day
 
 Threads gets **10 minutes a day in total, shared by every device**, counted only while a

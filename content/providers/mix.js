@@ -2,7 +2,8 @@
 // subject gets boring.
 //
 // The Anki categories alternate. Every 5th card is the to-do list, every 6th the zikr
-// reminder, every 7th the Quran reminder and every 8th a video to watch (see EXTRAS). A deck with nothing to show
+// reminder, every 7th the Quran reminder. An English video and a religious
+// lecture each come every 8th card, four cards apart, so they get equal time (see EXTRAS). A deck with nothing to show
 // is skipped, so the zikr reminder stops once it is done. The turn is stored, so the rotation carries on
 // from page to page instead of starting over at the first category each time.
 //
@@ -13,14 +14,18 @@
   const overlay = globalThis.productivityOverlay;
   if (!overlay) return;
 
-  // Decks that get a turn now and then, between the Anki categories.
+  // Decks that get a turn now and then, between the Anki categories. `offset` moves
+  // a deck's turns, so that two with the same `every` do not fall on the same card.
   const EXTRAS = [
     { id: "todo", every: 5 },
     { id: "quran", every: 7 },
     { id: "zikr", every: 6 },
     { id: "watch", every: 8 },
+    { id: "lecture", every: 8, offset: 4 },
   ];
   const TURN_KEY = "productivityOverlayMixTurn";
+
+  const isDue = ({ every, offset = 0 }, turn) => (turn + 1) % every === offset;
 
   async function takeTurn() {
     try {
@@ -38,10 +43,13 @@
   function orderFor(turn) {
     const categories = overlay.getProviders().filter((id) => id.startsWith("anki-"));
     // Their turns do not count, or they would upset the alternation.
-    const extrasSoFar = EXTRAS.reduce((sum, { every }) => sum + Math.floor((turn + 1) / every), 0);
+    let extrasSoFar = 0;
+    for (let past = 0; past <= turn; past++) {
+      if (EXTRAS.some((extra) => isDue(extra, past))) extrasSoFar++;
+    }
     const start = categories.length ? (turn - extrasSoFar) % categories.length : 0;
     const rotated = [...categories.slice(start), ...categories.slice(0, start)];
-    const due = EXTRAS.filter(({ every }) => (turn + 1) % every === 0).map(({ id }) => id);
+    const due = EXTRAS.filter((extra) => isDue(extra, turn)).map(({ id }) => id);
     const rest = EXTRAS.map(({ id }) => id).filter((id) => !due.includes(id));
     return [...due, ...rotated, ...rest];
   }
