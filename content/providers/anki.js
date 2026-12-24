@@ -24,10 +24,12 @@
 // `due_at` is the single source of truth; a card is due when it is null (never
 // studied) or in the past. Everything else exists only to compute it.
 //
-// Cards already being learned come first, then new ones, up to NEW_PER_DAY a day
-// per category so a big deck does not become a chore. Fetching is per-advance and
-// small: one query for a due card, then one for a new card, then one for the
-// soonest upcoming card so the sheet can say "next in 6m" instead of going blank.
+// Unlike Anki, this favours exploring over perfect recall, because a boring deck is
+// a deck nobody opens. NEW_SHARE of the turns show a new card, picked at random, even
+// when reviews are waiting; the other turns show the review that is most overdue. If
+// one kind has run out, the other fills in. "Easy" means "I know this" and puts a card
+// away for at least EASY_INTERVAL_DAYS. New cards stop at NEW_PER_DAY a day per
+// category. When there is nothing at all, the sheet says when the next card is due.
 // Grading is fire-and-forget from the overlay's point of view, but next() waits
 // for the write, or it would fetch the card that was just graded again. next()
 // never throws, because a throw would make the overlay disable the whole sheet.
@@ -39,6 +41,7 @@
   const { request } = globalThis.productivityOverlaySupabase;
 
   const NEW_PER_DAY = 30; // per category
+  const NEW_SHARE = 0.7; // of the turns; the rest are reviews
 
   const ANSWER_STYLE = {
     answerFont:
@@ -58,9 +61,9 @@
   // deck must also be allowed in sql/anki-add.sql.
   const CATEGORIES = [
     {
+      // front = hanzi, back = pinyin, extra = meaning.
       id: "anki-chinese",
       deck: "Chinese",
-      // front = hanzi, back = pinyin, extra = meaning.
       // The prompt needs a font stack that has CJK glyphs.
       style: {
         ...ANSWER_STYLE,
@@ -118,13 +121,13 @@
     "introduced_at",
   ].join(",");
 
-  // ---------- schedule constants (Anki defaults) ----------
+  // ---------- schedule constants (Anki defaults, except the first intervals) ----------
   // Longer than Anki's 1m/10m so a card does not come back in the same browsing
   // burst: new + Good returns once after 60m, Again after 10m.
   const LEARNING_STEPS_MIN = [10, 60]; // minutes
   const RELEARN_STEPS_MIN = [10]; // minutes
-  const GRADUATING_INTERVAL_DAYS = 1;
-  const EASY_INTERVAL_DAYS = 4;
+  const GRADUATING_INTERVAL_DAYS = 3;
+  const EASY_INTERVAL_DAYS = 30; // at least this, whatever the card's state
   const MIN_EASE = 1.3;
   const MAX_EASE = 3.0;
   const EASE_AGAIN = -0.2;
@@ -191,7 +194,11 @@
       if (gradeId === "good") {
         return review(now, interval * easeIn, easeIn);
       }
-      return review(now, interval * easeIn * EASY_BONUS, withEase(EASE_EASY)); // easy
+      return review(
+        now,
+        Math.max(EASY_INTERVAL_DAYS, interval * easeIn * EASY_BONUS),
+        withEase(EASE_EASY)
+      ); // easy
     }
 
     // relearn
@@ -204,12 +211,10 @@
       next.intervalDays = interval;
       return next;
     }
-    // good / easy: back to review at the remembered interval.
-    return review(
-      now,
-      interval,
-      gradeId === "easy" ? withEase(EASE_EASY) : easeIn
-    );
+    if (gradeId === "easy") {
+      return review(now, Math.max(EASY_INTERVAL_DAYS, interval), withEase(EASE_EASY));
+    }
+    return review(now, interval, easeIn); // good: back to the remembered interval
 
     function learning(at, stepIndex, ease) {
       const minutes = LEARNING_STEPS_MIN[Math.min(stepIndex, LEARNING_STEPS_MIN.length - 1)];
@@ -388,36 +393,47 @@
     const nowIso = new Date(now).toISOString();
     const active = { removed_at: "is.null" };
 
-    // 1. A card already being learned that is due.
-    const due = await selectCards(
-      deck,
-      { ...active, due_at: `lte.${nowIso}` },
-      { order: "due_at.asc" }
-    );
-    if (due.length > 0) return toCard(deck, due[0]);
-
-    // 2. A new card, unless today's are used up. Removed cards count too: they
-    // were still studied today.
-    const midnight = new Date(now);
-    midnight.setHours(0, 0, 0, 0);
-    const [introduced, fresh] = await Promise.all([
-      selectCards(
+    const pickReview = async () => {
+      const due = await selectCards(
         deck,
-        { introduced_at: `gte.${midnight.toISOString()}` },
-        { limit: NEW_PER_DAY, columns: "id" }
-      ),
-      selectCards(deck, { ...active, due_at: "is.null" }, { order: "id.asc" }),
-    ]);
-    const newLimitReached = introduced.length >= NEW_PER_DAY;
-    if (fresh.length > 0 && !newLimitReached) return toCard(deck, fresh[0]);
+        { ...active, due_at: `lte.${nowIso}` },
+        { order: "due_at.asc" }
+      );
+      return due[0];
+    };
 
-    // 3. Nothing now. Say when the next one is, so the sheet is not blank.
+    let newLeft = false; // for the message below
+    const pickNew = async () => {
+      // Removed cards count too: they were still studied today.
+      const midnight = new Date(now);
+      midnight.setHours(0, 0, 0, 0);
+      const [introduced, fresh] = await Promise.all([
+        selectCards(
+          deck,
+          { introduced_at: `gte.${midnight.toISOString()}` },
+          { limit: NEW_PER_DAY, columns: "id" }
+        ),
+        selectCards(deck, { ...active, due_at: "is.null" }, { limit: 1000, columns: "id" }),
+      ]);
+      newLeft = fresh.length > 0;
+      if (!newLeft || introduced.length >= NEW_PER_DAY) return undefined;
+      const { id } = fresh[Math.floor(Math.random() * fresh.length)];
+      return (await selectCards(deck, { id: `eq.${id}` }, {}))[0];
+    };
+
+    const picks = Math.random() < NEW_SHARE ? [pickNew, pickReview] : [pickReview, pickNew];
+    for (const pick of picks) {
+      const row = await pick();
+      if (row) return toCard(deck, row);
+    }
+
+    // Nothing now. Say when the next one is, so the sheet is not blank.
     const upcoming = await selectCards(
       deck,
       { ...active, due_at: `gt.${nowIso}` },
       { order: "due_at.asc" }
     );
-    if (upcoming.length === 0 && fresh.length === 0) {
+    if (upcoming.length === 0 && !newLeft) {
       return {
         prompt: "No cards",
         detail: `"${deck}" is empty. Add rows in Supabase (table anki_cards, deck = "${deck}").`,
@@ -430,7 +446,7 @@
     if (upcoming.length > 0) {
       notes.push(`Next review in ${formatGap(Date.parse(upcoming[0].due_at) - now)}.`);
     }
-    if (fresh.length > 0) {
+    if (newLeft) {
       notes.push(`That was today's ${NEW_PER_DAY} new cards; more tomorrow.`);
     }
     return {

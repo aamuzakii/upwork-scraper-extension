@@ -51,6 +51,8 @@ unclear, ask. A new deck gets its own file here and a row in this table.
   documents the card and provider format. It knows nothing about the content.
 - `content/providers/`: the decks. `mix.js` (default) rotates the others, `anki.js`
   has the flashcards and scheduler, `todo.js` the to-do list.
+  The scheduler differs from Anki on purpose: read `docs/scheduler.md` before changing
+  it or answering questions about it.
 - `content/supabase-request.js` and `supabaseRequest()` in `service-worker.js`: the
   only way the overlay talks to Supabase. A new table or method must be added to
   `SUPABASE_ALLOWED` there.
