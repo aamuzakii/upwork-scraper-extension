@@ -292,6 +292,7 @@
   };
 
   const providers = new Map();
+  const headerButtons = []; // { label, onClick }, see addHeaderButton()
 
   const state = {
     activeProviderId: null,
@@ -542,7 +543,7 @@
     const maximize = document.createElement("button");
     maximize.type = "button";
     maximize.className = "maximize";
-    maximize.textContent = "Maximize";
+    maximize.textContent = maximizeLabel(false);
     css(maximize, {
       font: `11px/1.4 ${FONT_STACK}`,
       padding: "3px 10px",
@@ -1086,16 +1087,18 @@
     const { addButtons, maximize } = state.refs;
     if (!addButtons) return;
     addButtons.textContent = "";
-    for (const [id, { add }] of providers) {
-      if (!add) continue;
+    const buttons = [...providers]
+      .filter(([, { add }]) => add)
+      .map(([id, { add }]) => ({ label: add.label, onClick: () => openAddForm(id) }));
+    for (const { label, onClick } of [...buttons, ...headerButtons]) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "add";
-      button.textContent = add.label;
+      button.textContent = label;
       button.style.cssText = maximize.style.cssText;
       button.style.display = "";
       button.style.color = COLORS.accent;
-      button.addEventListener("click", () => openAddForm(id));
+      button.addEventListener("click", onClick);
       addButtons.append(button);
     }
   }
@@ -1370,6 +1373,12 @@
 
   // ---------- open / close ----------
 
+  // Short on a phone, where the header also holds the add buttons.
+  function maximizeLabel(maximized) {
+    if (maximized) return "Restore";
+    return window.innerWidth < 480 ? "Max" : "Maximize";
+  }
+
   // Not remembered: the next page starts with the normal sheet, or every site
   // would open covered.
   function setMaximized(maximized) {
@@ -1377,7 +1386,7 @@
     const { panel, maximize } = state.refs;
     state.maximized = maximized;
     panel.style.height = maximized ? "100%" : `${CONFIG.sheetHeightPercent}%`;
-    maximize.textContent = maximized ? "Restore" : "Maximize";
+    maximize.textContent = maximizeLabel(maximized);
     // The room changed, so start from the full type size and fit again.
     styleCurrentCard();
     if (!state.card?.items) fitCard();
@@ -1539,8 +1548,16 @@
     return () => providers.delete(provider.id);
   }
 
+  // For a script with a form of its own, e.g. content/add-card.js. The button is
+  // there on every deck, beside those of the decks' `add`.
+  function addHeaderButton(label, onClick) {
+    headerButtons.push({ label, onClick });
+    renderAddButtons();
+  }
+
   globalThis[GLOBAL_KEY] = {
     registerProvider,
+    addHeaderButton,
     unregisterProvider: (id) => providers.delete(id),
     setProvider: (id) => {
       state.preferredProviderId = id;
