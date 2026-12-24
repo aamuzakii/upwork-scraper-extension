@@ -12,17 +12,19 @@ word is not a verse.
 |---|---|
 | `deck` | `Quranic` |
 | `front` | **one word only**, with vowel marks |
-| `back` | its meaning |
-| `extra` | three lines, below |
+| `back` | one word when possible, dont too much, its meaning, bahasa indonesia |
+| `extra` | below |
 
 `extra`:
 
 ```
-Surah Adh-Dhariyat (chapter 51), verse 7 of 60 · Meccan
+Surah Adh-Dhariyat, verse 7
 al-ḥubuk · root ح ب ك (to weave tightly)
-Context: what the verse and the ones around it are about, in your own words.
+Context: what the verse translation and / or a basic sentence using that vocab. let say if the vocab is "kitab" meaning: buku. the basic sentence would be "saya beli buku"
 ```
 
 Copy the Arabic spelling from a real Quran text (e.g. api.alquran.cloud, edition
 `quran-simple`) rather than typing it from memory. Say that meanings and context are
 your own glosses, not from a tafsir.
+
+all in bahasa indonesia

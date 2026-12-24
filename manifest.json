@@ -9,7 +9,7 @@
     }
   },
   "manifest_version": 3,
-  "version": "5.13",
+  "version": "5.14",
   "description": "Create better Upwork UI",
   "browser_specific_settings": {
     "gecko": {
@@ -117,6 +117,17 @@
       ],
       "js": [
         "content/instagram-blocker.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.tiktok.com/*",
+        "https://tiktok.com/*",
+        "https://m.tiktok.com/*"
+      ],
+      "js": [
+        "content/tiktok-blocker.js"
       ],
       "run_at": "document_start"
     },

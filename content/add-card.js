@@ -22,6 +22,30 @@
 
   let form = null; // built on first use; kept, so closing does not lose the text
 
+  // GitHub's dark theme (Primer), so the form looks like a PR review box.
+  const C = {
+    canvas: "#0d1117",
+    overlay: "#161b22",
+    border: "#30363d",
+    text: "#e6edf3",
+    muted: "#8b949e",
+    accent: "#1f6feb",
+    button: "#21262d",
+    green: "#238636",
+    success: "#3fb950",
+    danger: "#f85149",
+  };
+  const STYLE = `
+    dialog::backdrop { background: transparent; }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: ${C.accent} !important;
+      box-shadow: inset 0 0 0 1px ${C.accent};
+    }
+    button:hover:not(:disabled) { filter: brightness(1.15); }
+    button:disabled { opacity: 0.6; cursor: default !important; }
+  `;
+
   function css(element, styles) {
     Object.assign(element.style, styles);
     return element;
@@ -37,17 +61,23 @@
     }
 
     // A modal <dialog> sits above everything, the overlay included, and brings
-    // focus handling and Escape with it.
+    // focus handling and Escape with it. It sits in the top-right corner with a
+    // clear backdrop, so it stays out of the way.
     const dialog = css(document.createElement("dialog"), {
-      width: "min(440px, calc(100vw - 32px))",
+      position: "fixed",
+      inset: "16px 16px auto auto",
+      margin: "0",
+      width: "min(380px, calc(100vw - 32px))",
+      maxHeight: "calc(100vh - 32px)",
+      overflowY: "auto",
       boxSizing: "border-box",
-      padding: "20px",
-      border: "1px solid #334155",
-      borderRadius: "12px",
-      background: "#0f172a",
-      color: "#e2e8f0",
-      font: "14px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif",
-      boxShadow: "0 20px 60px rgba(0, 0, 0, 0.5)",
+      padding: "16px",
+      border: `1px solid ${C.border}`,
+      borderRadius: "6px",
+      background: C.overlay,
+      color: C.text,
+      font: "14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif",
+      boxShadow: "0 8px 24px rgba(1, 4, 9, 0.85)",
       textAlign: "left",
     });
     const element = css(document.createElement("form"), {
@@ -58,8 +88,11 @@
     });
 
     const heading = css(document.createElement("h2"), {
-      margin: "0",
-      fontSize: "17px",
+      margin: "0 -16px",
+      padding: "0 16px 12px",
+      borderBottom: `1px solid ${C.border}`,
+      fontSize: "14px",
+      fontWeight: "600",
     });
     heading.textContent = "Add a flashcard";
     element.append(heading);
@@ -68,19 +101,22 @@
       const label = css(document.createElement("label"), {
         display: "flex",
         flexDirection: "column",
-        gap: "4px",
-        color: "#94a3b8",
-        fontSize: "13px",
+        gap: "6px",
+        color: C.text,
+        fontSize: "14px",
+        fontWeight: "600",
       });
       const name = document.createElement("span");
       css(control, {
         font: "inherit",
-        fontSize: "15px",
-        padding: "9px 10px",
-        border: "1px solid #334155",
-        borderRadius: "8px",
-        background: "#1e293b",
-        color: "#e2e8f0",
+        fontWeight: "400",
+        fontSize: "14px",
+        lineHeight: "20px",
+        padding: "5px 12px",
+        border: `1px solid ${C.border}`,
+        borderRadius: "6px",
+        background: C.canvas,
+        color: C.text,
         colorScheme: "dark",
         boxSizing: "border-box",
         width: "100%",
@@ -112,8 +148,8 @@
 
     const status = css(document.createElement("p"), {
       margin: "0",
-      minHeight: "21px",
-      fontSize: "13px",
+      minHeight: "18px",
+      fontSize: "12px",
     });
     status.setAttribute("role", "status");
 
@@ -122,13 +158,15 @@
       justifyContent: "flex-end",
       gap: "8px",
     });
-    const makeButton = (text, type, background, color) => {
+    const makeButton = (text, type, background, color, border) => {
       const button = css(document.createElement("button"), {
         font: "inherit",
-        fontWeight: "600",
-        padding: "9px 18px",
-        border: "none",
-        borderRadius: "8px",
+        fontSize: "14px",
+        fontWeight: "500",
+        lineHeight: "20px",
+        padding: "5px 16px",
+        border: `1px solid ${border}`,
+        borderRadius: "6px",
         cursor: "pointer",
         background,
         color,
@@ -138,16 +176,18 @@
       buttons.append(button);
       return button;
     };
-    const close = makeButton("Close", "button", "#1e293b", "#e2e8f0");
-    const save = makeButton("Add card", "submit", "#38bdf8", "#0b1220");
+    const close = makeButton("Close", "button", C.button, C.text, C.border);
+    const save = makeButton("Add card", "submit", C.green, "#ffffff", "rgba(240, 246, 252, 0.1)");
     element.append(status, buttons);
 
     // Saved as soon as it changes; it has nothing to do with the card.
     const display = addField(document.createElement("select"));
     display.name.textContent = "Show the overlay on";
     css(display.control.parentElement, {
-      borderTop: "1px solid #334155",
+      borderTop: `1px solid ${C.border}`,
       paddingTop: "12px",
+      color: C.muted,
+      fontSize: "12px",
     });
     for (const [mode, text] of Object.entries(DISPLAY_MODES)) {
       const option = document.createElement("option");
@@ -161,14 +201,20 @@
 
     function say(text, ok) {
       status.textContent = text;
-      status.style.color = ok ? "#4ade80" : "#fca5a5";
+      status.style.color = ok ? C.success : C.danger;
     }
 
     function showFieldNames() {
       const category = anki.categories.find((c) => c.deck === deck.control.value);
       for (const key of Object.keys(fields)) {
-        const optional = key === "extra" ? " (optional)" : "";
-        fields[key].name.textContent = category.fields[key] + optional;
+        const name = fields[key].name;
+        name.textContent = category.fields[key];
+        if (key === "extra") {
+          const optional = document.createElement("span");
+          css(optional, { color: C.muted, fontWeight: "400" });
+          optional.textContent = " (optional)";
+          name.append(optional);
+        }
       }
     }
 
@@ -214,8 +260,10 @@
       save.disabled = false;
     });
 
+    const style = document.createElement("style");
+    style.textContent = STYLE;
     dialog.append(element);
-    shadow.append(dialog);
+    shadow.append(style, dialog);
     return { host, dialog, deck, front, display, say, showFieldNames };
   }
 

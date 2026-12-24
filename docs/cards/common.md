@@ -10,7 +10,7 @@ request.
 
 Set only `deck`, `front`, `back` and `extra`. The defaults make the card new and due.
 `deck` must be spelled exactly as in the deck's file (`Chinese`, `English`, `SaaS`,
-`Quranic`), or the card never shows.
+`Quranic`, `SWE`), or the card never shows.
 
 ## Rules
 

@@ -90,6 +90,13 @@
       style: WORD_STYLE,
     },
     {
+      // Software engineering terms, met at work or in code.
+      id: "anki-swe",
+      deck: "SWE",
+      fields: { front: "Term", back: "Meaning", extra: "Example" },
+      style: WORD_STYLE,
+    },
+    {
       // Single Arabic words from the Quran. Never a whole verse: a card is one word,
       // its meaning, and notes (transliteration, root, surah:verse number).
       id: "anki-quranic",

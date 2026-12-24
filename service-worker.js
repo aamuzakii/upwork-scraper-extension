@@ -173,13 +173,18 @@ const SUPABASE_ALLOWED = {
   extension_flags: ['GET'],
   // sql/threads-daily-limit.sql
   'rpc/threads_usage_today': ['POST'],
+  // Lists the files in a Storage bucket (sql/overlay-videos.sql).
+  'storage/overlay-videos': ['POST'],
 };
 
 async function supabaseRequest({ table, method, params, body }) {
   if (!SUPABASE_ALLOWED[table]?.includes(method)) {
     return { error: `Not allowed: ${method} ${table}` };
   }
-  const url = new URL(`/rest/v1/${table}`, SUPABASE_URL);
+  const path = table.startsWith('storage/')
+    ? `/storage/v1/object/list/${table.slice('storage/'.length)}`
+    : `/rest/v1/${table}`;
+  const url = new URL(path, SUPABASE_URL);
   for (const [key, value] of Object.entries(params ?? {})) {
     url.searchParams.set(key, value);
   }
@@ -190,7 +195,7 @@ async function supabaseRequest({ table, method, params, body }) {
   if (body) {
     headers['Content-Type'] = 'application/json';
     // A function call must return its result; a table write need not.
-    if (!table.startsWith('rpc/')) headers.Prefer = 'return=minimal';
+    if (!/^(rpc|storage)\//.test(table)) headers.Prefer = 'return=minimal';
   }
   try {
     const response = await fetch(url, {
