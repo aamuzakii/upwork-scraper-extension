@@ -12,7 +12,8 @@
 //      search results and the distracting sites in CONFIG.distractionHosts.
 //      There is no "off". It never opens by itself on the serious sites in
 //      CONFIG.quietHosts.
-//      Where it opens it is up from the moment the page loads and stays up.
+//      Where it opens it is up from the moment the page loads and stays up, except
+//      on CONFIG.delayedHosts, where it comes up some seconds later.
 //      Blockers can pin() it on any site, whatever the choice.
 //   3. It gives way to real work. The sheet is hidden while a video is
 //      fullscreen and on windows too small to hold it.
@@ -183,6 +184,10 @@
       "thejakartapost.com",
       "jakartaglobe.id",
     ],
+    // Sites where the sheet waits a little after each page load, so that the page's
+    // own controls at the bottom can be used first, e.g. YouTube's playback speed.
+    delayedHosts: ["youtube.com"],
+    delaySeconds: 30,
     // Serious sites: the sheet never opens by itself here, even with "every
     // website" chosen. Subdomains are included, so "go.id" covers every
     // Indonesian government site. Wins over distractionHosts and Google search.
@@ -1539,12 +1544,25 @@
     positionHandle();
   }
 
+  // True for the first seconds on a site in CONFIG.delayedHosts. They count from the
+  // first time the page is looked at, so a tab opened in the background gets them too.
+  // Moving to another video does not load a page, so it does not start them again.
+  function isDelayed() {
+    if (!onHostList(CONFIG.delayedHosts)) return false;
+    if (state.delayUntil === undefined) {
+      const wait = CONFIG.delaySeconds * 1000;
+      state.delayUntil = Date.now() + wait;
+      setTimeout(syncWithEnvironment, wait + 50);
+    }
+    return Date.now() < state.delayUntil;
+  }
+
   // Nothing closes the sheet on purpose. This only covers a fullscreen video
   // or a window too small to hold it, and it comes back by itself afterwards.
   function syncWithEnvironment() {
     if (state.mode !== "sheet") return;
     if (state.pinning) return; // a blocker is mid-way through replacing the page
-    if (isFullscreen() || isTooSmall() || document.hidden) hideSheet();
+    if (isFullscreen() || isTooSmall() || document.hidden || isDelayed()) hideSheet();
     else showSheet();
   }
 

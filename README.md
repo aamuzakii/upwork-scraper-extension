@@ -47,7 +47,8 @@ for a feed, I should land on something that is fun and also leaves me better off
     rest of each site still works.
   - TikTok: banned entirely. Every page becomes the full-page card.
   - Threads: the whole site is hidden unless a flag in Supabase allows it.
-  - YouTube: suggestions and Shorts shelves are hidden.
+  - YouTube: suggestions and Shorts shelves are hidden. The sheet waits 30 seconds after
+    each page load, so the playback speed can be set first; refresh to get 30 more.
 - **Work timer**: the extension icon shows how much of the week's work time is
   left.
 
