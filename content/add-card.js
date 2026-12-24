@@ -222,17 +222,14 @@
         card[key] = fields[key].control.value.trim();
       }
       if (!card.front || !card.back) {
-        say("Fill in Front and Back.", false);
+        say("Failed: empty", false);
         return;
       }
 
       // Refuse rather than cut: maxlength would silently drop the end of a paste.
       for (const key of Object.keys(fields)) {
         if (card[key].length > MAX_LENGTH[key]) {
-          say(
-            `“${fields[key].name.textContent}” is too long: ${card[key].length} of ${MAX_LENGTH[key]} characters.`,
-            false
-          );
+          say(`Failed: ${key} too long (max ${MAX_LENGTH[key]})`, false);
           return;
         }
       }
@@ -243,10 +240,10 @@
         await anki.addCard(card);
         // Stay open and empty, ready for the next one.
         for (const key of Object.keys(fields)) fields[key].control.value = "";
-        say(`Added “${card.front}” to ${card.deck}.`, true);
+        say("Success", true);
         front.control.focus();
       } catch (error) {
-        say(error.message, false);
+        say(error.message.startsWith("Failed") ? error.message : "Failed", false);
       }
       save.disabled = false;
     });

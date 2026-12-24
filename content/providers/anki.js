@@ -315,8 +315,8 @@
     if (existing.length > 0) {
       throw new Error(
         existing[0].removed_at
-          ? `“${front}” was in ${deck} before and you removed it.`
-          : `“${front}” is already in ${deck}.`
+          ? "Failed: removed before"
+          : "Failed: already added"
       );
     }
 
@@ -328,8 +328,8 @@
     console.warn("[anki] add failed:", response.status, response.data);
     throw new Error(
       response.status === 401 || response.status === 403
-        ? "Supabase does not allow adding cards yet — run sql/anki-add.sql."
-        : `Could not save the card (Supabase returned ${response.status}).`
+        ? "Failed: not allowed (run sql/anki-add.sql)"
+        : `Failed (${response.status})`
     );
   }
 
