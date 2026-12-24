@@ -40,7 +40,9 @@ unclear, ask. A new deck gets its own file here and a row in this table.
 
 - Messages are often dictated, so expect misheard words ("super base" is Supabase,
   "cloud.md" is CLAUDE.md). Go by the meaning.
-- Commit directly to `master`. Do not push unless asked.
+- Commit directly to `master`, and always push right after committing (`git push`), without
+  asking. This includes the commit made by `yarn release`. If the push is rejected, run
+  `git pull --no-rebase` and push again.
 - Keep features simple, and do not cut content the user gives for cards: long text
   goes in `extra` in full.
 - Never put a Quran verse, or part of one, anywhere in this extension (cards, code,
