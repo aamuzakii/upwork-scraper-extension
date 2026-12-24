@@ -92,6 +92,12 @@
       style: WORD_STYLE,
     },
     {
+      // Security terms for a web developer: attacks, defences and jargon.
+      id: "anki-cybersecurity",
+      deck: "Cybersecurity",
+      style: WORD_STYLE,
+    },
+    {
       // Single Arabic words from the Quran. Never a whole verse: a card is one word,
       // its meaning, and notes (transliteration, root, surah:verse number).
       id: "anki-quranic",
