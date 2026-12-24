@@ -1,6 +1,7 @@
 // "Add a flashcard": a floating form for putting a new card in an Anki deck.
 //
-// service-worker.js opens it, from the extension icon or its right-click menu.
+// service-worker.js opens it, from the extension icon or its right-click menu,
+// and so does the overlay's "+ Card" button.
 // content/providers/anki.js knows the decks, their field names and how to save.
 //
 // Below the form is the choice of where the overlay shows. It is the same setting
@@ -241,4 +242,5 @@
   chrome.runtime.onMessage.addListener((message) => {
     if (message?.type === "open-add-card") open();
   });
+  globalThis.productivityOverlay?.addHeaderButton("+ Card", open);
 })();
