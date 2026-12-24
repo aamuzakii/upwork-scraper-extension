@@ -24,8 +24,9 @@ unclear, ask. A new deck gets its own file here and a row in this table.
 
 ## Building: do not get this wrong
 
-- **Code change for Chrome on the computer:** `yarn build`. It writes `dist/`, which
-  the user reloads in `chrome://extensions`. Do this after every code change.
+- **Code change for Chrome on the computer:** `yarn build`. It writes `dist/` and
+  tells the user's Chrome to reload it (`scripts/reload-chrome.mjs`); the user then
+  refreshes the tab. Do this after every code change.
 - **Release for Firefox on the phone:** commit, then `yarn release && yarn upload`.
   It raises the version, gets it signed by Mozilla and puts it on Google Drive.
   Only release when asked: each one uses up a version number for good.

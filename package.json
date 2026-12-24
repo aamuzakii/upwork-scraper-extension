@@ -4,7 +4,7 @@
   "description": "",
   "main": "service-worker.js",
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && node scripts/reload-chrome.mjs",
     "dev": "vite build --watch",
     "xpi": "sh scripts/build-xpi.sh",
     "test": "echo \"Error: no test specified\" && exit 1",

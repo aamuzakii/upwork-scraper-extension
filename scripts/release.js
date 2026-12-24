@@ -36,7 +36,7 @@ fs.writeFileSync(
 
 console.log(`Version bumped to ${manifest.version}`);
 
-execSync("yarn build", { stdio: "inherit" });
+execSync("yarn vite build", { stdio: "inherit" });
 
 execSync(
   `yarn web-ext sign \

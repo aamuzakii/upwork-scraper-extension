@@ -94,8 +94,9 @@ change their markup often, so expect to fix selectors when picking this up again
 ### Chrome on the computer
 
 1. Run `yarn build`.
-2. In `chrome://extensions`, load `dist/` as an unpacked extension, or click its
-   reload icon if it is already there.
+2. The first time only: in `chrome://extensions`, load `dist/` as an unpacked
+   extension. After that, `yarn build` makes Chrome reload it
+   (`scripts/reload-chrome.mjs`).
 3. Refresh the tabs that are already open.
 
 Load `dist/`, not the project folder. Day-to-day changes need only this; do a

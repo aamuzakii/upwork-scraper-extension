@@ -10,7 +10,7 @@ artifacts_dir="$project_dir/web-ext-artifacts"
 artifact="$artifacts_dir/upwork-spider-0.1.xpi"
 
 cd "$project_dir"
-yarn build
+yarn vite build
 
 if [ ! -f "$build_dir/manifest.json" ]; then
   echo "Build failed: dist/manifest.json was not created." >&2
