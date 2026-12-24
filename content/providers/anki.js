@@ -54,14 +54,13 @@
   };
 
   // `deck` must match the `deck` value of the rows in Supabase. Keep the "anki-"
-  // prefix on the id: content/providers/mix.js finds the categories by it. `fields`
-  // names the columns in the form of content/add-card.js. A new deck must also be
-  // allowed in sql/anki-add.sql.
+  // prefix on the id: content/providers/mix.js finds the categories by it. A new
+  // deck must also be allowed in sql/anki-add.sql.
   const CATEGORIES = [
     {
       id: "anki-chinese",
       deck: "Chinese",
-      fields: { front: "Hanzi", back: "Pinyin", extra: "Meaning" },
+      // front = hanzi, back = pinyin, extra = meaning.
       // The prompt needs a font stack that has CJK glyphs.
       style: {
         ...ANSWER_STYLE,
@@ -75,25 +74,18 @@
       // front = word or idiom, back = meaning, extra = the sentence it was in.
       id: "anki-english",
       deck: "English",
-      fields: {
-        front: "Word or idiom",
-        back: "Meaning",
-        extra: "Full sentence you heard",
-      },
       style: WORD_STYLE,
     },
     {
       // Business and marketing terms for a solo SaaS founder or GTM engineer.
       id: "anki-saas",
       deck: "SaaS",
-      fields: { front: "Term", back: "Meaning", extra: "Example" },
       style: WORD_STYLE,
     },
     {
       // Software engineering terms, met at work or in code.
       id: "anki-swe",
       deck: "SWE",
-      fields: { front: "Term", back: "Meaning", extra: "Example" },
       style: WORD_STYLE,
     },
     {
@@ -101,7 +93,6 @@
       // its meaning, and notes (transliteration, root, surah:verse number).
       id: "anki-quranic",
       deck: "Quranic",
-      fields: { front: "Arabic word", back: "Meaning", extra: "Notes" },
       style: {
         ...ANSWER_STYLE,
         promptFont:

@@ -1,10 +1,11 @@
 // "Add a flashcard": a floating form for putting a new card in an Anki deck.
 //
 // service-worker.js opens it, from the extension icon or its right-click menu.
-// content/providers/anki.js knows the decks, their field names and how to save.
+// content/providers/anki.js knows the decks and how to save.
 //
-// Below the form is the choice of where the overlay shows. It is the same setting
-// as in the icon's right-click menu, which Firefox for Android does not have.
+// Below the form, in its own box, is the choice of where the overlay shows. It is
+// the same setting as in the icon's right-click menu, which Firefox for Android
+// does not have.
 
 (() => {
   const anki = globalThis.productivityOverlayAnki;
@@ -21,26 +22,25 @@
 
   let form = null; // built on first use; kept, so closing does not lose the text
 
-  // GitHub's dark theme (Primer), so the form looks like a PR review box.
+  // GitHub's dark theme (Primer), muted and see-through: the form should pass for
+  // part of the page, not stand out. So no heading and no coloured button.
   const C = {
-    canvas: "#0d1117",
-    overlay: "#161b22",
-    border: "#30363d",
-    text: "#e6edf3",
+    canvas: "rgba(13, 17, 23, 0.5)",
+    overlay: "rgba(22, 27, 34, 0.92)",
+    border: "rgba(139, 148, 158, 0.2)",
+    text: "#c9d1d9",
     muted: "#8b949e",
-    accent: "#1f6feb",
-    button: "#21262d",
-    green: "#238636",
-    success: "#3fb950",
+    focus: "rgba(139, 148, 158, 0.5)",
+    option: "#161b22",
     danger: "#f85149",
   };
   const STYLE = `
     dialog::backdrop { background: transparent; }
     input:focus, select:focus, textarea:focus {
       outline: none;
-      border-color: ${C.accent} !important;
-      box-shadow: inset 0 0 0 1px ${C.accent};
+      border-color: ${C.focus} !important;
     }
+    option { background: ${C.option}; color: ${C.text}; }
     button:hover:not(:disabled) { filter: brightness(1.15); }
     button:disabled { opacity: 0.6; cursor: default !important; }
   `;
@@ -66,52 +66,51 @@
       position: "fixed",
       inset: "16px 16px auto auto",
       margin: "0",
-      width: "min(380px, calc(100vw - 32px))",
+      width: "min(320px, calc(100vw - 32px))",
       maxHeight: "calc(100vh - 32px)",
       overflowY: "auto",
       boxSizing: "border-box",
-      padding: "16px",
+      padding: "0",
+      border: "none",
+      background: "transparent",
+      colorScheme: "dark", // for the scrollbar
+      scrollbarWidth: "thin",
+      color: C.text,
+      font: "12px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif",
+      boxShadow: "none",
+      textAlign: "left",
+    });
+    dialog.setAttribute("aria-label", "Add a flashcard");
+    const PANEL = {
+      padding: "12px",
       border: `1px solid ${C.border}`,
       borderRadius: "6px",
       background: C.overlay,
-      color: C.text,
-      font: "14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif",
-      boxShadow: "0 8px 24px rgba(1, 4, 9, 0.85)",
-      textAlign: "left",
-    });
+      backdropFilter: "blur(12px)",
+    };
     const element = css(document.createElement("form"), {
+      ...PANEL,
       display: "flex",
       flexDirection: "column",
-      gap: "12px",
+      gap: "8px",
       margin: "0",
     });
 
-    const heading = css(document.createElement("h2"), {
-      margin: "0 -16px",
-      padding: "0 16px 12px",
-      borderBottom: `1px solid ${C.border}`,
-      fontSize: "14px",
-      fontWeight: "600",
-    });
-    heading.textContent = "Add a flashcard";
-    element.append(heading);
-
-    function addField(control) {
+    function addField(control, parent = element) {
       const label = css(document.createElement("label"), {
         display: "flex",
         flexDirection: "column",
-        gap: "6px",
-        color: C.text,
-        fontSize: "14px",
-        fontWeight: "600",
+        gap: "2px",
+        color: C.muted,
+        fontSize: "12px",
+        fontWeight: "400",
       });
       const name = document.createElement("span");
       css(control, {
         font: "inherit",
-        fontWeight: "400",
-        fontSize: "14px",
+        fontSize: "13px",
         lineHeight: "20px",
-        padding: "5px 12px",
+        padding: "3px 8px",
         border: `1px solid ${C.border}`,
         borderRadius: "6px",
         background: C.canvas,
@@ -121,7 +120,7 @@
         width: "100%",
       });
       label.append(name, control);
-      element.append(label);
+      parent.append(label);
       return { name, control };
     }
 
@@ -140,6 +139,9 @@
     back.control.required = true;
     extra.control.rows = 3;
     extra.control.style.resize = "vertical";
+    front.name.textContent = "Front";
+    back.name.textContent = "Back";
+    extra.name.textContent = "Extra";
     const fields = { front, back, extra };
     for (const key of Object.keys(fields)) {
       fields[key].control.autocomplete = "off";
@@ -157,17 +159,16 @@
       justifyContent: "flex-end",
       gap: "8px",
     });
-    const makeButton = (text, type, background, color, border) => {
+    const makeButton = (text, type, color) => {
       const button = css(document.createElement("button"), {
         font: "inherit",
-        fontSize: "14px",
-        fontWeight: "500",
+        fontSize: "12px",
         lineHeight: "20px",
-        padding: "5px 16px",
-        border: `1px solid ${border}`,
+        padding: "2px 10px",
+        border: `1px solid ${C.border}`,
         borderRadius: "6px",
         cursor: "pointer",
-        background,
+        background: "transparent",
         color,
       });
       button.type = type;
@@ -175,19 +176,24 @@
       buttons.append(button);
       return button;
     };
-    const close = makeButton("Close", "button", C.button, C.text, C.border);
-    const save = makeButton("Add card", "submit", C.green, "#ffffff", "rgba(240, 246, 252, 0.1)");
+    const close = makeButton("Close", "button", C.muted);
+    const save = makeButton("Add", "submit", C.text);
     element.append(status, buttons);
 
-    // Saved as soon as it changes; it has nothing to do with the card.
-    const display = addField(document.createElement("select"));
-    display.name.textContent = "Show the overlay on";
-    css(display.control.parentElement, {
-      borderTop: `1px solid ${C.border}`,
-      paddingTop: "12px",
+    // A setting of the whole extension, not of the card. So it has its own box,
+    // closed until needed. Saved as soon as it changes.
+    const settings = css(document.createElement("details"), {
+      ...PANEL,
+      marginTop: "8px",
+      padding: "6px 12px",
       color: C.muted,
-      fontSize: "12px",
     });
+    const summary = css(document.createElement("summary"), { cursor: "pointer" });
+    summary.textContent = "Settings";
+    settings.append(summary);
+    const display = addField(document.createElement("select"), settings);
+    display.name.textContent = "Show on";
+    css(display.control.parentElement, { margin: "6px 0" });
     for (const [mode, text] of Object.entries(DISPLAY_MODES)) {
       const option = document.createElement("option");
       option.value = mode;
@@ -200,25 +206,10 @@
 
     function say(text, ok) {
       status.textContent = text;
-      status.style.color = ok ? C.success : C.danger;
-    }
-
-    function showFieldNames() {
-      const category = anki.categories.find((c) => c.deck === deck.control.value);
-      for (const key of Object.keys(fields)) {
-        const name = fields[key].name;
-        name.textContent = category.fields[key];
-        if (key === "extra") {
-          const optional = document.createElement("span");
-          css(optional, { color: C.muted, fontWeight: "400" });
-          optional.textContent = " (optional)";
-          name.append(optional);
-        }
-      }
+      status.style.color = ok ? C.muted : C.danger;
     }
 
     deck.control.addEventListener("change", () => {
-      showFieldNames();
       chrome.storage.local.set({ [DECK_KEY]: deck.control.value });
     });
     close.addEventListener("click", () => dialog.close());
@@ -230,7 +221,7 @@
         card[key] = fields[key].control.value.trim();
       }
       if (!card.front || !card.back) {
-        say("Fill in the first two fields.", false);
+        say("Fill in Front and Back.", false);
         return;
       }
 
@@ -261,9 +252,9 @@
 
     const style = document.createElement("style");
     style.textContent = STYLE;
-    dialog.append(element);
+    dialog.append(element, settings);
     shadow.append(style, dialog);
-    return { host, dialog, deck, front, display, say, showFieldNames };
+    return { host, dialog, deck, front, display, say };
   }
 
   async function open() {
@@ -273,7 +264,6 @@
       const stored = (await chrome.storage.local.get(DECK_KEY))[DECK_KEY];
       const known = anki.categories.some((c) => c.deck === stored);
       form.deck.control.value = known ? stored : "English";
-      form.showFieldNames();
     }
     // Read every time: the right-click menu can change it too.
     const mode = (await chrome.storage.local.get(DISPLAY_KEY))[DISPLAY_KEY];

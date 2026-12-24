@@ -163,7 +163,7 @@ Working in Chrome does not prove it works on the phone:
 
 Right-click the extension icon to choose where the flashcard sheet shows: on
 every website, or only on Google search results and distracting sites (the default). The
-same choice is at the bottom of the "Add a flashcard" form, for Firefox on Android,
+same choice is under "Settings", below the "Add a flashcard" form, for Firefox on Android,
 which has no right-click menu.
 There is no way to turn it off. The distracting sites (social media, short videos,
 online stories, shopping and Indonesian news) are listed in `distractionHosts` at the
