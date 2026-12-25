@@ -23,6 +23,9 @@ al-ḥubuk · root ح ب ك (to weave tightly)
 Context: what the verse translation and / or a basic sentence using that vocab. let say if the vocab is "kitab" meaning: buku. the basic sentence would be "saya beli buku"
 ```
 
+The root is optional. Add it, or words of the same root, only when you are really
+confident; if unsure or dictionaries disagree, leave it out. Never make one up.
+
 Copy the Arabic spelling from a real Quran text (e.g. api.alquran.cloud, edition
 `quran-simple`) rather than typing it from memory. Say that meanings and context are
 your own glosses, not from a tafsir.
