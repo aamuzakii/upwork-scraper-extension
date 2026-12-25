@@ -1,11 +1,13 @@
 // Mix: the default deck. Takes turns between the other decks, so no single
 // subject gets boring.
 //
-// The Anki categories alternate. Every 5th card is the to-do list, every 6th the zikr
-// reminder, every 7th the Quran reminder. An English video and a religious
-// lecture each come every 8th card, four cards apart, so they get equal time (see EXTRAS). A deck with nothing to show
-// is skipped, so the zikr reminder stops once it is done. The turn is stored, so the rotation carries on
-// from page to page instead of starting over at the first category each time.
+// The Anki categories alternate. The to-do list, the Quran reminder and the zikr
+// reminder each come once every 32 cards (about 3%), spread out. An English video and a
+// religious lecture each come every 8th card, four cards apart, so they get equal time.
+// The offsets in EXTRAS keep any two from falling on the same card. A deck with nothing
+// to show is skipped, so the zikr reminder stops once it is done. The turn is stored, so
+// the rotation carries on from page to page instead of starting over at the first
+// category each time.
 //
 // It owns no cards: next(), grade(), remove() and toggle() all go to the deck the card came
 // from.
@@ -17,9 +19,9 @@
   // Decks that get a turn now and then, between the Anki categories. `offset` moves
   // a deck's turns, so that two with the same `every` do not fall on the same card.
   const EXTRAS = [
-    { id: "todo", every: 5 },
-    { id: "quran", every: 7 },
-    { id: "zikr", every: 6 },
+    { id: "todo", every: 32, offset: 10 },
+    { id: "quran", every: 32, offset: 21 },
+    { id: "zikr", every: 32, offset: 31 },
     { id: "watch", every: 8 },
     { id: "lecture", every: 8, offset: 4 },
   ];

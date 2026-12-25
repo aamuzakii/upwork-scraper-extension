@@ -182,8 +182,8 @@ needs `sql/anki-add.sql`, which lets anyone with the publishable key add cards. 
 full sentence it was heard in. A new category is an entry in `CATEGORIES` in
 `content/providers/anki.js` plus rows with that `deck`.
 
-The default deck, Mix, alternates between the categories and shows the to-do list
-every fifth card. About 70% of flashcards are new ones, picked at random, and the rest are
+The default deck, Mix, alternates between the categories and shows the to-do list,
+the Quran reminder and the zikr reminder once every 32 cards each. About 70% of flashcards are new ones, picked at random, and the rest are
 reviews, so it does not keep repeating the same words. **Easy** puts a card away for at
 least a month. Each category adds at most 30 new cards a day. The numbers are constants in
 `content/providers/anki.js`.
