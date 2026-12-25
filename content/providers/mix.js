@@ -66,7 +66,12 @@
       if (card && !card.empty) {
         // A list has no button of its own to move on with, so give it one.
         const nextLabel = card.nextLabel ?? "Next";
-        return { ...card, nextLabel, style: provider.style, sourceId: id };
+        // Such a card stays on offer in its deck, so give it a way to move on that
+        // does not skip it.
+        const grades = card.stays
+          ? [...card.grades, { id: "later", label: "Later", hint: "keep it", tone: "good" }]
+          : card.grades;
+        return { ...card, grades, nextLabel, style: provider.style, sourceId: id };
       }
       nothing ??= card;
     }

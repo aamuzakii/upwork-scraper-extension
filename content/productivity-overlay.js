@@ -65,6 +65,8 @@
 // @property {OverlayStyle} [style]  Overrides the deck's style for this card.
 // @property {boolean} [removable]  Show the Remove button for this card. Needs
 //   provider.remove().
+// @property {boolean} [stays]  The deck offers this same card again until one of its
+//   grades says otherwise. mix.js adds a "Later" button to it.
 // @property {string} [sourceId]  Id of the deck the card came from, set by a deck
 //   that shows other decks' cards (mix.js).
 // @property {string} [image]  Picture URL shown above the prompt, e.g. a video
