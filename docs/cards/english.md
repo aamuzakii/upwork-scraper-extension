@@ -9,8 +9,8 @@ Read `common.md` first.
 |---|---|
 | `deck` | `English` |
 | `front` | the word or idiom, or an Indonesian phrase to translate |
-| `back` | short meaning, synonym or translation |
-| `extra` | the full sentence that was heard, plus all other notes, in full |
+| `back` | the Indonesian meaning, then a short English one if it helps |
+| `extra` | only the sentence the user met it in, plus notes the user wrote |
 
 - Messages often come as `F:` / `B:` pairs (front / back), a pasted explanation, a bare
   word, or a sentence that was heard.
@@ -19,26 +19,24 @@ Read `common.md` first.
 
 ## Template
 
-The user likes this style. Follow it for every new word or idiom:
+Keep cards short: long descriptions and many examples make the user lose track.
+
+For "boil over", taken from a conversation the user pasted:
 
 | Field | Text |
 |---|---|
-| `front` | renounce |
-| `back` | to formally give up or reject something (Bahasa: melepaskan, meninggalkan) |
+| `front` | boil over |
+| `back` | memuncak, meledak (to get out of control) |
+| `extra` | "We need to talk before this boils over." |
 
-`extra`, with real line breaks:
-
-```
-"He renounced his citizenship." = Dia melepaskan kewarganegaraannya.
-"She renounced violence." = Dia meninggalkan kekerasan.
-Noun: renunciation
-Similar: give up, reject, abandon
-```
-
-- `back`: a short, plain English meaning, then the Indonesian in `(Bahasa: …)`.
-- `extra`: two short example sentences, each with its Indonesian translation; then other
-  forms of the word (noun, verb, adjective) if useful; then similar words.
-- If the user gives the sentence they heard, put it first, as the first example. Notes
-  the user wrote still go in `extra` in full, before anything you add.
-- Leave out a line that has nothing useful to say. For an Indonesian front, `back` is the
-  English, and the examples stay the same.
+- `back`: the Indonesian meaning is **required** and comes first. A short English
+  meaning in brackets is nice to have; leave it out if it adds nothing. One line. For an
+  Indonesian front, `back` is just the English.
+- `extra`: the sentence the user was actually exposed to, copied word for word from what
+  they sent. If they paste a whole conversation or article, take only the sentence that
+  has the word, not the rest. This replaces rule 2 in `common.md` for pasted text.
+- **Never make up an example sentence or take one from elsewhere.** The user does not
+  know it, so it does not help. No sentence in the message means `extra` is `null`.
+- Do not add word forms, similar words or explanations of your own. Notes the user wrote
+  themselves about the word still go in `extra` in full, after the sentence.
+- Names in the sentence are still replaced (rule 3 in `common.md`).
