@@ -213,7 +213,7 @@ to let that button save. Anyone with the publishable key can read and add to tha
 
 Two decks offer videos from the Supabase table `videos`, set up by `sql/videos.sql`:
 **Watch** (`category` = `english`) and **Lectures** (`lecture`, religious lectures). In Mix
-each gets every eighth card, so they are balanced. Add a video as a row; no release is
+Watch gets every 12th card and Lectures every eighth. Add a video as a row; no release is
 needed. Remove sets `removed_at`, which hides the video on every device but keeps the row.
 Your own MP4s, in the Storage bucket of `sql/overlay-videos.sql`, also play in Watch.
 
