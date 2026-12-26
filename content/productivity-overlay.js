@@ -1359,8 +1359,8 @@
     const path = document.createElementNS(NS, "path");
     const attributes = {
       viewBox: "0 0 16 16",
-      width: "14",
-      height: "14",
+      width: "20",
+      height: "20",
       fill: "none",
       stroke: "currentColor",
       "stroke-width": "1.3",
@@ -1375,14 +1375,14 @@
     button.replaceChildren(svg);
     button.title = label;
     button.setAttribute("aria-label", label);
-    css(button, { padding: "5px 7px", borderColor: "transparent" });
+    css(button, { padding: "4px 7px", borderColor: "transparent", color: COLORS.text });
   }
 
   function setText(button, text) {
     button.textContent = text;
     button.removeAttribute("title");
     button.removeAttribute("aria-label");
-    css(button, { padding: HEADER_BUTTON.padding, borderColor: COLORS.border });
+    css(button, { padding: HEADER_BUTTON.padding, borderColor: COLORS.border, color: COLORS.muted });
   }
 
   // ---------- removing a card ----------
@@ -1398,7 +1398,7 @@
     else setIcon(remove, "remove", "Remove");
     css(remove, {
       background: armed ? GRADE_TONES.bad.background : "transparent",
-      color: armed ? GRADE_TONES.bad.color : COLORS.muted,
+      color: armed ? GRADE_TONES.bad.color : COLORS.text,
     });
   }
 
