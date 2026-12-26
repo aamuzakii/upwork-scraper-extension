@@ -51,7 +51,7 @@ for a feed, I should land on something that is fun and also leaves me better off
   - YouTube: suggestions and Shorts shelves are hidden. The sheet waits 30 seconds after
     each page load, so the playback speed can be set first; refresh to get 30 more.
 - **Work timer**: the extension icon shows how much of the week's work time is
-  left.
+  left. The Work deck shows what those hours are worth.
 
 ### Seasonal: property and cars
 
@@ -193,6 +193,11 @@ Run `sql/anki-categories.sql` once before loading this version.
 The Quran reminder has a counter for the pages read today, with a minus and a plus
 button. It starts at 0 each day (WIB) and is shared by all devices. Run
 `sql/quran-pages.sql` once before loading this version.
+
+The Work deck shows how much money you lose this week if you stop working now, and
+something that money could buy. It comes every 16th card in Mix, until the week's hours
+are done. The hourly rate and the USD to IDR rate are constants at the top of
+`service-worker.js`; the things and their rough prices are in `content/providers/work.js`.
 
 Maximize, in the left corner, makes the sheet cover the whole page; Restore or
 Escape brings it back.

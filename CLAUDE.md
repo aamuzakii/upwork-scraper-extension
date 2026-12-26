@@ -55,7 +55,8 @@ unclear, ask. A new deck gets its own file here and a row in this table.
   documents the card and provider format. It knows nothing about the content.
 - `content/providers/`: the decks. `mix.js` (default) rotates the others, `anki.js`
   has the flashcards and scheduler, `todo.js` the to-do list,
-  `watch.js` the two video decks (rows of the `videos` table, `sql/videos*.sql`).
+  `watch.js` the two video decks (rows of the `videos` table, `sql/videos*.sql`),
+  `work.js` the money lost by not working (rates are in `service-worker.js`).
   The scheduler differs from Anki on purpose: read `docs/scheduler.md` before changing
   it or answering questions about it.
 - `content/supabase-request.js` and `supabaseRequest()` in `service-worker.js`: the

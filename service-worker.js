@@ -4,6 +4,11 @@
 
 const USER_DASHBOARD_URL = 'https://home-dashboard-lac.vercel.app/api/user';
 const OBLIGATION_REFRESH_ALARM = 'refresh-obligation-time';
+// What an hour of work earns, before Upwork's fee. Change these two by hand.
+const HOURLY_USD = 11;
+const USD_TO_IDR = 18400; // December 2026
+// Read by content/providers/work.js; keep the key in sync.
+const WORK_LEFT_KEY = 'workLeft';
 
 function formatRemainingTime(minutes) {
   const wholeMinutes = Math.round(minutes);
@@ -57,6 +62,18 @@ async function updateObligationTimeIcon() {
     }
 
     const remainingMinutes = weeklyMinutes - obligationMinutes;
+    // The difference is negative while there is still work to do.
+    const minutesLeft = Math.max(0, -remainingMinutes);
+    const rupiahLeft = Math.round((minutesLeft / 60) * HOURLY_USD * USD_TO_IDR);
+    await chrome.storage.local.set({
+      [WORK_LEFT_KEY]: {
+        minutes: minutesLeft,
+        goalMinutes: obligationMinutes,
+        hourlyUsd: HOURLY_USD,
+        rupiah: rupiahLeft,
+        at: Date.now(),
+      },
+    });
     const timeLabel = formatRemainingTime(remainingMinutes);
     const badgeText = formatRemainingTimeBadge(remainingMinutes);
     const badgeColor = remainingMinutes <= 0 ? '#f20031' : remainingMinutes <= 60 ? '#f59e0b' : '#16a34a';
@@ -72,7 +89,7 @@ async function updateObligationTimeIcon() {
     await chrome.action.setBadgeText({ text: badgeText });
     await chrome.action.setBadgeBackgroundColor({ color: badgeColor });
     await chrome.action.setTitle({
-      title: `${name || 'Work'}: ${timeLabel} remaining (${remainingMinutes} minutes)`,
+      title: `${name || 'Work'}: ${timeLabel} remaining (${remainingMinutes} minutes), worth Rp ${rupiahLeft.toLocaleString('en-US')}`,
     });
   } catch (error) {
     console.error('[Obligation timer] Unable to update remaining obligation time:', error);

@@ -53,6 +53,7 @@
         "content/providers/quran.js",
         "content/providers/zikr.js",
         "content/providers/watch.js",
+        "content/providers/work.js",
         "content/focus-page.js",
         "content/add-card.js"
       ],

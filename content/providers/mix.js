@@ -2,7 +2,8 @@
 // subject gets boring.
 //
 // The Anki categories alternate. The to-do list, the Quran reminder and the zikr
-// reminder each come once every 32 cards (about 3%), spread out. An English
+// reminder each come once every 32 cards (about 3%), spread out. The money lost by
+// not working (work.js) comes every 16th card (about 6%). An English
 // video comes every 12th card (about 8%) and a religious lecture every 8th (12.5%).
 // The offsets in EXTRAS keep any two from falling on the same card. A deck with nothing
 // to show is skipped, so the zikr reminder stops once it is done. The turn is stored, so
@@ -22,6 +23,7 @@
     { id: "todo", every: 32, offset: 9 },
     { id: "quran", every: 32, offset: 21 },
     { id: "zikr", every: 32, offset: 31 },
+    { id: "work", every: 16, offset: 3 },
     { id: "watch", every: 12, offset: 6 },
     { id: "lecture", every: 8, offset: 4 },
   ];
