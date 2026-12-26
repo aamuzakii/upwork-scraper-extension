@@ -100,7 +100,7 @@ change their markup often, so expect to fix selectors when picking this up again
 2. The first time only: in `chrome://extensions`, load `dist/` as an unpacked
    extension. After that, `yarn build` makes Chrome reload it
    (`scripts/reload-chrome.mjs`). It also works if the project folder was loaded
-   instead. `yarn reload` reloads it without building.
+   instead. `yarn reload` is the same command under another name.
 3. Refresh the tabs that are already open.
 
 Load `dist/`, not the project folder. Day-to-day changes need only this; do a

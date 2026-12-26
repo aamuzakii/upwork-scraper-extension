@@ -1,5 +1,5 @@
 // Runs at the end of `yarn build`: tells the Chrome on this computer to reload the
-// extension; `yarn reload` does only that. No polling and no server. It opens a page of the extension once; the
+// extension. No polling and no server. It opens a page of the extension once; the
 // page calls chrome.runtime.reload(), and Chrome then closes it by itself.
 //
 // The page is written here, not by Vite, so the signed release does not contain it.
