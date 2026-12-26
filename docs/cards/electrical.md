@@ -30,8 +30,14 @@ A card must pass all of these. If it does not, rewrite it or leave it out, and s
 2. **Plain:** would someone with no technical background understand it? Explain any other
    technical word in the card itself. New cards come in random order, so never rely on
    an earlier one.
-3. **A situation, not a bare formula:** ask "How many amps does a 350 W iron take?", not
-   "What is Ohm's law?". Show the sum in the answer. This is what makes formulas stick.
+3. **Something to memorize, not to work out.** The user finds cards that need thinking
+   tiring. The test: *is this already in the head of a home technician with years of
+   practice?* One fact per card, answered in a second or two.
+   - **Home cards:** mostly numbers and names: the PLN voltage, the MCB size for 900 VA,
+     the usual watts of a rice cooker, which cable goes where. No sums, no "how do you
+     find the cause", no "why".
+   - **IoT cards:** what a part is and does, and simple choices between parts.
+   - The why goes in `extra`, in a line or two.
 4. **Safe:** see below.
 5. **True in Indonesia:** 220 V, 50 Hz, house power in VA (900, 1300, 2200), rupiah.
    Add the local word where it helps: korsleting, arde, tespen.
@@ -54,21 +60,16 @@ anyway, because they asked, but tie it to one of the two goals.
 | Column | Content |
 |---|---|
 | `deck` | `Electrical` |
-| `front` | a question about a real situation, or a term, e.g. `MCB` |
-| `back` | one short line, with the sum if there is one |
+| `front` | a short question with one answer, or a term, e.g. `MCB` |
+| `back` | the number or name, as short as possible |
 | `extra` | why, in plain words, with a home or repeller example |
 
 Use the same picture every time: electricity is water in a pipe. Voltage is the pressure,
 current is the flow, resistance is how narrow the pipe is.
 
-- `front`: `A house has 1300 VA at 220 V. At about how many amps does the MCB trip?`
-- `back`: `About 6 A (1300 ÷ 220)`
-- `extra`:
-
-```
-Current = power ÷ voltage.
-A rice cooker cooking (350 W) plus an air conditioner (800 W) is about 1150 W. Add an iron (350 W) and you are over the limit, so it trips.
-```
+- `front`: `MCB size for a 900 VA house?`
+- `back`: `4 A`
+- `extra`: `450 VA = 2 A, 900 = 4 A, 1300 = 6 A, 2200 = 10 A.`
 
 Programming an ESP32 belongs here if it is about the project; a general coding term goes
 in the SWE deck.
