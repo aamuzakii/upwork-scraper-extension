@@ -27,7 +27,7 @@ unclear, ask. A new deck gets its own file here and a row in this table.
 ## "inbox": text sent from the laptop
 
 The user cannot log in to Claude on their laptop, so they paste text for you into a
-Google Doc titled **Claude inbox**. When they say "inbox" or "check inbox", find it by
+Google Doc titled **shared inbox**. When they say "inbox" or "check inbox", find it by
 that title in their Google Drive (Drive connector, owned by the user) and read it.
 
 - Newest text is at the bottom. Treat it like a pasted message: if it is card or to-do
