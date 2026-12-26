@@ -145,7 +145,7 @@
     const extra = addField(document.createElement("textarea"));
     front.control.required = true;
     back.control.required = true;
-    extra.control.rows = row ? 8 : 3;
+    extra.control.rows = 8;
     extra.control.style.resize = "vertical";
     front.name.textContent = "Front";
     back.name.textContent = "Back";
@@ -260,10 +260,9 @@
       say("Saving…", true);
       try {
         await anki.addCard(card);
-        // Stay open and empty, ready for the next one.
+        // Emptied, as the form is kept for the next card.
         for (const key of Object.keys(fields)) fields[key].control.value = "";
-        say("Success", true);
-        front.control.focus();
+        dialog.close();
       } catch (error) {
         say(error.message.startsWith("Failed") ? error.message : "Failed", false);
       }
