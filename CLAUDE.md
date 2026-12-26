@@ -17,6 +17,7 @@ needs no confirmation. Pick the file for the kind of text, then follow it:
 | A business, marketing, GTM or SaaS term | `docs/cards/saas.md` |
 | A software engineering term (code, tools, architecture) | `docs/cards/swe.md` |
 | A security term (attacks, defences, login and secrets) | `docs/cards/cybersecurity.md` |
+| Electricity, wiring at home, electronics, or an IoT part or project | `docs/cards/electrical.md` |
 | An Arabic word from the Quran, or "Quranic vocab" | `docs/cards/quranic.md` |
 | "Add to-do …" | `docs/cards/todo.md` |
 

@@ -23,6 +23,7 @@ for a feed, I should land on something that is fun and also leaves me better off
 | SaaS and GTM | I want to become a solo SaaS founder or a GTM engineer, starting from zero in marketing | Working: SaaS deck |
 | Software engineering | Terms I meet at work and in code | Working: SWE deck |
 | Cybersecurity | Security terms a web developer should know | Working: Cybersecurity deck |
+| Electricity and IoT | Handle electrical things at home, and one day build a cat and mouse repeller | Working: Electrical deck |
 | IT certification | Learning that also helps my work | Idea |
 | Quranic Arabic | I want to learn it | Idea |
 
@@ -175,7 +176,7 @@ AI tools, government, banks) in `quietHosts`; add a domain there
 to cover another site. It hides only for a fullscreen video or a window too small
 to hold it, and comes back by itself. 
 The flashcards come from the Supabase table `anki_cards`. Its `deck` column is the
-category: `Chinese`, `English` or `SaaS`. To add a card, press
+category, such as `Chinese` or `English`. To add a card, press
 **+ Card** at the top of the sheet or click the extension icon (on Upwork and OLX, where a click runs the scraper, right-click it and choose
 "Add a flashcard"), or add a row with `deck`, `front`, `back` and `extra`. The form
 needs `sql/anki-add.sql`, which lets anyone with the publishable key add cards. For English that is the word or idiom, its meaning, and the

@@ -98,6 +98,17 @@
       style: WORD_STYLE,
     },
     {
+      // Practical electricity at home, and the basics for IoT projects. The goal is in
+      // docs/cards/electrical.md. Many fronts are whole questions, so smaller type.
+      id: "anki-electrical",
+      deck: "Electrical",
+      style: {
+        ...WORD_STYLE,
+        promptFont:
+          "600 clamp(20px, 5vw, 32px)/1.3 system-ui, -apple-system, 'Segoe UI', sans-serif",
+      },
+    },
+    {
       // Single Arabic words from the Quran. Never a whole verse: a card is one word,
       // its meaning, and notes (transliteration, root, surah:verse number).
       id: "anki-quranic",
