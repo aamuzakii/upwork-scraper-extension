@@ -10,8 +10,10 @@ Read `common.md` first.
 The user is a bootcamp graduate who learned to code in JavaScript. Two gaps matter:
 
 - **SQL** is weak. Explain joins, grouping, NULL and the like plainly, with a tiny query.
-- **Ruby** syntax is unfamiliar. Compare it with the JavaScript equivalent, e.g.
-  `users.map(&:name)` is `users.map(u => u.name)`.
+- **Ruby**: the basics are known and too easy for cards (truthiness, symbols, hashes,
+  blocks, `&:name`, `?`/`!` names, `@ivar`, interpolation, `rescue`). Cards should
+  cover what a JavaScript developer gets wrong: procs vs lambdas, `yield`, `super`
+  without parentheses, mixins, open classes and metaprogramming.
 
 Write examples so a JavaScript developer can read them without looking anything up.
 
