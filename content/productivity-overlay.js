@@ -65,6 +65,8 @@
 // @property {OverlayStyle} [style]  Overrides the deck's style for this card.
 // @property {boolean} [removable]  Show the Remove button for this card. Needs
 //   provider.remove().
+// @property {boolean} [editable]  Show the Edit button for this card. Needs
+//   provider.edit().
 // @property {boolean} [stays]  The deck offers this same card again until one of its
 //   grades says otherwise. mix.js adds a "Later" button to it.
 // @property {string} [sourceId]  Id of the deck the card came from, set by a deck
@@ -103,6 +105,9 @@
 // @property {(card: OverlayCard) => Promise<void>} [remove]  Takes a card out of
 //   the deck. The overlay does wait for this one, and stays on the card if it
 //   throws.
+// @property {(card: OverlayCard) => Promise<Object | null>} [edit]  Lets the user
+//   change a card, and gives the card fields that are now different, or null. The
+//   overlay stays on the card.
 // @property {(itemId: any, checked: boolean, card: OverlayCard) => Promise<void>} [toggle]
 //   Saves a tick on a card with `items`. If it throws, the box goes back.
 // @property {OverlayAdd} [add]  Puts a button in the header, on every deck, that
@@ -317,6 +322,7 @@
     maximized: false, // the user made the sheet cover the page
     detailCollapsed: false, // the detail is cut to one line
     removeArmed: false, // true after the first of the two Remove clicks
+    canEdit: false, // the current card has an Edit button
     pinnedLinks: null, // shown in the footer while pinned, e.g. a reading link
     card: null,
     host: null,
@@ -535,9 +541,6 @@
     remove.className = "remove";
     css(remove, {
       display: "none",
-      gridColumn: "3",
-      justifySelf: "end",
-      whiteSpace: "nowrap",
       font: `11px/1.4 ${FONT_STACK}`,
       padding: "3px 10px",
       border: `1px solid ${COLORS.border}`,
@@ -548,6 +551,34 @@
     });
     remove.addEventListener("click", removeCard);
     remove.addEventListener("blur", () => armRemove(false));
+
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "edit";
+    const narrow = window.innerWidth < 480; // where the header is full
+    edit.textContent = narrow ? "✎" : "Edit";
+    edit.setAttribute("aria-label", "Edit");
+    css(edit, {
+      display: "none",
+      font: `11px/1.4 ${FONT_STACK}`,
+      padding: narrow ? "3px 6px" : "3px 10px",
+      border: `1px solid ${COLORS.border}`,
+      borderRadius: "999px",
+      background: "transparent",
+      color: COLORS.muted,
+      cursor: "pointer",
+    });
+    edit.addEventListener("click", editCard);
+
+    const cardButtons = document.createElement("div");
+    css(cardButtons, {
+      gridColumn: "3",
+      justifySelf: "end",
+      display: "flex",
+      gap: "6px",
+      whiteSpace: "nowrap",
+    });
+    cardButtons.append(edit, remove);
 
     // Opposite corner from Remove. Covers the whole page, and back again.
     const maximize = document.createElement("button");
@@ -571,7 +602,7 @@
     const addButtons = document.createElement("div");
     css(addButtons, { display: "flex", gap: "6px" });
     corner.append(maximize, addButtons);
-    header.append(corner, title, remove);
+    header.append(corner, title, cardButtons);
 
     const body = document.createElement("div");
     body.className = "body";
@@ -805,6 +836,7 @@
       maximize,
       addButtons,
       remove,
+      edit,
       body,
       image,
       video,
@@ -1332,9 +1364,11 @@
 
   // Removing takes two clicks on the same button: the first only arms it.
   function armRemove(armed) {
-    const { remove } = state.refs;
+    const { remove, edit } = state.refs;
     if (!remove) return;
     state.removeArmed = armed;
+    // The longer label needs Edit's room on a phone.
+    edit.style.display = state.canEdit && !armed ? "" : "none";
     remove.textContent = armed ? "Confirm remove" : "Remove";
     css(remove, {
       background: armed ? GRADE_TONES.bad.background : "transparent",
@@ -1342,13 +1376,14 @@
     });
   }
 
-  // Show the button only for a card that can be removed; null hides it.
-  function syncRemoveButton(card) {
-    const { remove } = state.refs;
+  // Show Edit and Remove only for a card that allows them; null hides both.
+  function syncCardButtons(card) {
+    const { remove, edit } = state.refs;
     if (!remove) return;
     const provider = providers.get(state.activeProviderId);
     remove.style.display = card?.removable && provider?.remove ? "" : "none";
     remove.disabled = false;
+    state.canEdit = Boolean(card?.editable && provider?.edit);
     armRemove(false);
   }
 
@@ -1370,7 +1405,7 @@
     } catch (error) {
       console.warn("[overlay] remove() failed:", error);
       if (state.card === card) {
-        syncRemoveButton(card);
+        syncCardButtons(card);
         meta.textContent = "Could not remove this card — try again";
       }
       return;
@@ -1379,10 +1414,41 @@
     if (state.card === card) renderCard();
   }
 
+  // ---------- editing a card ----------
+
+  // Stays on the card, so asks for no next one: that would use up a turn in Mix.
+  async function editCard() {
+    const provider = providers.get(state.activeProviderId);
+    const card = state.card;
+    if (!provider?.edit || !card?.editable) return;
+    let changes = null;
+    try {
+      changes = await provider.edit(card);
+    } catch (error) {
+      console.warn("[overlay] edit() failed:", error);
+      if (state.card === card) state.refs.meta.textContent = "Could not edit this card — try again";
+      return;
+    }
+    if (!changes) return;
+    Object.assign(card, changes);
+    if (state.card !== card) return;
+
+    const { prompt, answer, detail, primary } = state.refs;
+    styleCurrentCard(); // full type size again, for fitCard()
+    prompt.textContent = card.prompt;
+    answer.textContent = card.answer ?? "";
+    detail.textContent = card.detail ?? "";
+    answer.style.display = "none";
+    detail.style.display = "none";
+    primary.disabled = !card.answer && !card.detail;
+    if (state.answered) revealAnswer();
+    else fitCard();
+  }
+
   // ---------- card rendering ----------
 
   async function renderCard() {
-    syncRemoveButton(null); // back once the next card is in
+    syncCardButtons(null); // back once the next card is in
     const provider = providers.get(state.activeProviderId);
     if (!provider) {
       state.card = null;
@@ -1413,7 +1479,7 @@
     if (providers.get(state.activeProviderId) !== provider) return;
 
     state.card = card ?? null;
-    syncRemoveButton(state.card);
+    syncCardButtons(state.card);
     styleCurrentCard();
     state.refs.prompt.textContent = card?.prompt ?? "—";
     const { video } = state.refs;
@@ -1643,6 +1709,7 @@
       next: provider.next,
       grade: typeof provider.grade === "function" ? provider.grade : null,
       remove: typeof provider.remove === "function" ? provider.remove : null,
+      edit: typeof provider.edit === "function" ? provider.edit : null,
       toggle: typeof provider.toggle === "function" ? provider.toggle : null,
       add: provider.add ?? null,
     });

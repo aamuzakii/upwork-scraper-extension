@@ -9,7 +9,7 @@
 // the rotation carries on from page to page instead of starting over at the first
 // category each time.
 //
-// It owns no cards: next(), grade(), remove() and toggle() all go to the deck the card came
+// It owns no cards: next(), grade(), remove(), edit() and toggle() all go to the deck the card came
 // from.
 
 (() => {
@@ -85,6 +85,7 @@
     grade: (gradeId, card) =>
       overlay.getProvider(card.sourceId)?.grade?.(gradeId, card),
     remove: (card) => overlay.getProvider(card.sourceId).remove(card),
+    edit: (card) => overlay.getProvider(card.sourceId).edit(card),
     toggle: (itemId, checked, card) =>
       overlay.getProvider(card.sourceId).toggle(itemId, checked),
   });

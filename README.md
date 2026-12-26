@@ -201,6 +201,9 @@ clicks). It sets `removed_at` on the row rather than deleting it. Run
 `sql/anki-remove.sql` once before loading this version; that file also shows how
 to restore removed cards or delete them permanently.
 
+The Edit button next to it (a pencil on a phone) opens the add form filled in with the
+flashcard, to change its wording. Its schedule stays as it is. There is no undo.
+
 On the Instagram, Facebook and LinkedIn home feeds, and on every TikTok page, the sheet
 replaces the page entirely:
 the feed never loads and the card is the whole page.

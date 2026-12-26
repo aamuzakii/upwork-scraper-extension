@@ -333,7 +333,20 @@
     );
   }
 
-  globalThis.productivityOverlayAnki = { categories: CATEGORIES, addCard };
+  // Changes the text of a card, not its schedule. Also used by content/add-card.js.
+  async function updateCard(id, { front, back, extra }) {
+    const response = await request("anki_cards", {
+      method: "PATCH",
+      params: { id: `eq.${id}` },
+      body: { front, back, extra }, // JSON leaves out the undefined ones
+    });
+    if (response.ok) return;
+    console.warn("[anki] edit failed:", response.status, response.data);
+    throw new Error(`Failed (${response.status})`);
+  }
+
+  // content/add-card.js adds openEditForm to this.
+  globalThis.productivityOverlayAnki = { categories: CATEGORIES, addCard, updateCard };
 
   // ---------- provider ----------
 
@@ -377,6 +390,7 @@
       revealLabel: "Show answer",
       grades: gradeList(row),
       removable: true,
+      editable: true,
       // Carried so grade() can compute the next state without refetching.
       // Fields match the DB row so a mutation here is a mutation of the cache.
       row,
@@ -512,6 +526,15 @@
     await patchCard(card.row.id, { removed_at: new Date().toISOString() });
   }
 
+  // Opens the form of content/add-card.js, which saves.
+  async function edit(card) {
+    const changes = await globalThis.productivityOverlayAnki.openEditForm(card.row);
+    if (!changes) return null;
+    Object.assign(card.row, changes);
+    const { front, back, extra } = card.row;
+    return { prompt: front, answer: back ?? "", detail: extra ?? "" };
+  }
+
   for (const { id, deck, style } of CATEGORIES) {
     overlay.registerProvider({
       id,
@@ -520,6 +543,7 @@
       next: () => nextCard(deck),
       grade,
       remove,
+      edit,
     });
   }
 })();

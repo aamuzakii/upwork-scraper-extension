@@ -4,6 +4,8 @@
 // and so does the overlay's "+ Card" button.
 // content/providers/anki.js knows the decks and how to save.
 //
+// The same form, filled in, edits a card: see openEditForm().
+//
 // Below the form, in its own box, is the choice of where the overlay shows. It is
 // the same setting as in the icon's right-click menu, which Firefox for Android
 // does not have.
@@ -51,7 +53,9 @@
     return element;
   }
 
-  function build() {
+  // With a `row` of anki_cards, the form edits that card: no category or settings,
+  // and it calls onSaved with the changed columns.
+  function build({ row = null, onSaved } = {}) {
     const host = document.createElement("div");
     host.id = "productivity-add-card-host";
     const shadow = host.attachShadow({ mode: "open" });
@@ -67,7 +71,7 @@
       position: "fixed",
       inset: "16px 16px auto auto",
       margin: "0",
-      width: "min(320px, calc(100vw - 32px))",
+      width: `min(${row ? 440 : 320}px, calc(100vw - 32px))`,
       maxHeight: "calc(100vh - 32px)",
       overflowY: "auto",
       boxSizing: "border-box",
@@ -81,7 +85,7 @@
       boxShadow: "none",
       textAlign: "left",
     });
-    dialog.setAttribute("aria-label", "Add a flashcard");
+    dialog.setAttribute("aria-label", row ? "Edit this flashcard" : "Add a flashcard");
     const PANEL = {
       padding: "12px",
       border: `1px solid ${C.border}`,
@@ -133,12 +137,15 @@
       deck.control.append(option);
     }
 
-    const front = addField(document.createElement("input"));
-    const back = addField(document.createElement("input"));
+    if (row) deck.control.parentElement.remove();
+
+    // An <input> would silently drop the line breaks of an existing card.
+    const front = addField(document.createElement(row ? "textarea" : "input"));
+    const back = addField(document.createElement(row ? "textarea" : "input"));
     const extra = addField(document.createElement("textarea"));
     front.control.required = true;
     back.control.required = true;
-    extra.control.rows = 3;
+    extra.control.rows = row ? 8 : 3;
     extra.control.style.resize = "vertical";
     front.name.textContent = "Front";
     back.name.textContent = "Back";
@@ -146,7 +153,17 @@
     const fields = { front, back, extra };
     for (const key of Object.keys(fields)) {
       fields[key].control.autocomplete = "off";
+      if (row) fields[key].control.value = row[key] ?? "";
     }
+    if (row) {
+      for (const { control } of [front, back]) {
+        control.rows = 2;
+        control.style.resize = "vertical";
+      }
+    }
+    // As the boxes hold it, which is not always as the database does.
+    const before = {};
+    for (const key of Object.keys(fields)) before[key] = fields[key].control.value.trim();
 
     const status = css(document.createElement("p"), {
       margin: "0",
@@ -178,7 +195,7 @@
       return button;
     };
     const close = makeButton("Close", "button", C.muted);
-    const save = makeButton("Add", "submit", C.text);
+    const save = makeButton(row ? "Save" : "Add", "submit", C.text);
     element.append(status, buttons);
 
     // A setting of the whole extension, not of the card. So it has its own box,
@@ -226,6 +243,11 @@
         return;
       }
 
+      if (row) {
+        await saveEdit(card);
+        return;
+      }
+
       // Refuse rather than cut: maxlength would silently drop the end of a paste.
       for (const key of Object.keys(fields)) {
         if (card[key].length > MAX_LENGTH[key]) {
@@ -248,9 +270,31 @@
       save.disabled = false;
     });
 
+    // Only what changed is sent. No length limit: some cards are over it already.
+    async function saveEdit(card) {
+      const changes = {};
+      for (const key of Object.keys(fields)) {
+        if (card[key] !== before[key]) changes[key] = card[key] || null;
+      }
+      if (Object.keys(changes).length > 0) {
+        save.disabled = true;
+        say("Saving…", true);
+        try {
+          await anki.updateCard(row.id, changes);
+        } catch (error) {
+          say(error.message.startsWith("Failed") ? error.message : "Failed", false);
+          save.disabled = false;
+          return;
+        }
+        onSaved(changes);
+      }
+      dialog.close();
+    }
+
     const style = document.createElement("style");
     style.textContent = STYLE;
-    dialog.append(element, settings);
+    dialog.append(element);
+    if (!row) dialog.append(settings);
     shadow.append(style, dialog);
     return { host, dialog, deck, front, display, say };
   }
@@ -273,6 +317,21 @@
     form.dialog.showModal();
     form.front.control.focus();
   }
+
+  // Resolves to the changed columns once saved, or null if closed without a change.
+  function openEditForm(row) {
+    return new Promise((resolve) => {
+      const { host, dialog, front } = build({ row, onSaved: resolve });
+      dialog.addEventListener("close", () => {
+        host.remove();
+        resolve(null); // does nothing after onSaved
+      });
+      document.documentElement.append(host);
+      dialog.showModal();
+      front.control.focus();
+    });
+  }
+  anki.openEditForm = openEditForm;
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message?.type === "open-add-card") open();
