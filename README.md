@@ -199,15 +199,15 @@ something that money could buy. It comes every 16th card in Mix, until the week'
 are done. The hourly rate and the USD to IDR rate are constants at the top of
 `service-worker.js`; the things and their rough prices are in `content/providers/work.js`.
 
-Maximize, in the left corner, makes the sheet cover the whole page; Restore or
+The square icon in the left corner makes the sheet cover the whole page; the same icon or
 Escape brings it back.
 
-The Remove button in the right corner takes a card out of the deck (two
+The bin icon in the right corner takes a card out of the deck (two
 clicks). It sets `removed_at` on the row rather than deleting it. Run
 `sql/anki-remove.sql` once before loading this version; that file also shows how
 to restore removed cards or delete them permanently.
 
-The Edit button next to it (a pencil on a phone) opens the add form filled in with the
+The pencil icon next to it opens the add form filled in with the
 flashcard, to change its wording. Its schedule stays as it is. There is no undo.
 
 On the Instagram, Facebook and LinkedIn home feeds, and on every TikTok page, the sheet

@@ -297,6 +297,17 @@
 
   const FONT_STACK = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 
+  // The small buttons in the sheet's top corners.
+  const HEADER_BUTTON = {
+    font: `11px/1.4 ${FONT_STACK}`,
+    padding: "3px 10px",
+    border: `1px solid ${COLORS.border}`,
+    borderRadius: "999px",
+    background: "transparent",
+    color: COLORS.muted,
+    cursor: "pointer",
+  };
+
   // Neutral fallback look. Every deck overrides what it needs.
   const DEFAULT_CARD_STYLE = {
     promptFont: `600 clamp(20px, 5vw, 30px)/1.35 ${FONT_STACK}`,
@@ -502,7 +513,7 @@
     panel.setAttribute("aria-hidden", "true");
 
     // The header carries the deck name and, for decks that support it, a small
-    // Remove button. There is still no × and no minimize.
+    // Edit and Remove icons. There is still no × and no minimize.
     const header = document.createElement("header");
     css(header, {
       // The deck name stays centred, and is what gives way on a narrow phone.
@@ -539,39 +550,20 @@
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "remove";
-    css(remove, {
-      display: "none",
-      font: `11px/1.4 ${FONT_STACK}`,
-      padding: "3px 10px",
-      border: `1px solid ${COLORS.border}`,
-      borderRadius: "999px",
-      background: "transparent",
-      color: COLORS.muted,
-      cursor: "pointer",
-    });
+    css(remove, { ...HEADER_BUTTON, display: "none" });
     remove.addEventListener("click", removeCard);
     remove.addEventListener("blur", () => armRemove(false));
 
     const edit = document.createElement("button");
     edit.type = "button";
     edit.className = "edit";
-    const narrow = window.innerWidth < 480; // where the header is full
-    edit.textContent = narrow ? "✎" : "Edit";
-    edit.setAttribute("aria-label", "Edit");
-    css(edit, {
-      display: "none",
-      font: `11px/1.4 ${FONT_STACK}`,
-      padding: narrow ? "3px 6px" : "3px 10px",
-      border: `1px solid ${COLORS.border}`,
-      borderRadius: "999px",
-      background: "transparent",
-      color: COLORS.muted,
-      cursor: "pointer",
-    });
+    css(edit, { ...HEADER_BUTTON, display: "none" });
+    setIcon(edit, "edit", "Edit");
     edit.addEventListener("click", editCard);
 
     const cardButtons = document.createElement("div");
     css(cardButtons, {
+      alignItems: "center",
       gridColumn: "3",
       justifySelf: "end",
       display: "flex",
@@ -584,21 +576,13 @@
     const maximize = document.createElement("button");
     maximize.type = "button";
     maximize.className = "maximize";
-    maximize.textContent = maximizeLabel(false);
-    css(maximize, {
-      font: `11px/1.4 ${FONT_STACK}`,
-      padding: "3px 10px",
-      border: `1px solid ${COLORS.border}`,
-      borderRadius: "999px",
-      background: "transparent",
-      color: COLORS.muted,
-      cursor: "pointer",
-    });
+    css(maximize, HEADER_BUTTON);
+    setIcon(maximize, "maximize", "Maximize");
     maximize.addEventListener("click", () => setMaximized(!state.maximized));
 
     // Maximize, then the add button of each deck that has one.
     const corner = document.createElement("div");
-    css(corner, { display: "flex", gap: "6px", whiteSpace: "nowrap" });
+    css(corner, { display: "flex", alignItems: "center", gap: "6px", whiteSpace: "nowrap" });
     const addButtons = document.createElement("div");
     css(addButtons, { display: "flex", gap: "6px" });
     corner.append(maximize, addButtons);
@@ -1211,7 +1195,7 @@
   // ---------- adding to a deck ----------
 
   function renderAddButtons() {
-    const { addButtons, maximize } = state.refs;
+    const { addButtons } = state.refs;
     if (!addButtons) return;
     addButtons.textContent = "";
     const buttons = [...providers]
@@ -1222,9 +1206,7 @@
       button.type = "button";
       button.className = "add";
       button.textContent = label;
-      button.style.cssText = maximize.style.cssText;
-      button.style.display = "";
-      button.style.color = COLORS.accent;
+      css(button, { ...HEADER_BUTTON, color: COLORS.accent });
       button.addEventListener("click", onClick);
       addButtons.append(button);
     }
@@ -1360,6 +1342,49 @@
     }
   }
 
+  // ---------- header buttons ----------
+
+  // Icons rather than words, to keep the header light. Drawn on a 16 by 16 grid.
+  const ICONS = {
+    maximize: "M3 3h10v10H3z",
+    restore: "M3 5.5h7.5V13H3z M5.5 5.5V3H13v7.5h-2.5",
+    edit: "M3 13l.7-3L10.5 3.2l2.3 2.3L6 12.3z M9 4.7L11.3 7",
+    remove: "M2.5 4.5h11 M6 4.5V2.5h4v2 M4 4.5l.6 9h6.8l.6-9 M6.8 7v4 M9.2 7v4",
+  };
+
+  // Built node by node: sites with Trusted Types refuse innerHTML.
+  function setIcon(button, name, label) {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    const path = document.createElementNS(NS, "path");
+    const attributes = {
+      viewBox: "0 0 16 16",
+      width: "14",
+      height: "14",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "1.3",
+      "stroke-linejoin": "round",
+      "stroke-linecap": "round",
+      "aria-hidden": "true",
+    };
+    for (const [key, value] of Object.entries(attributes)) svg.setAttribute(key, value);
+    path.setAttribute("d", ICONS[name]);
+    svg.append(path);
+    css(svg, { display: "block" });
+    button.replaceChildren(svg);
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    css(button, { padding: "5px 7px", borderColor: "transparent" });
+  }
+
+  function setText(button, text) {
+    button.textContent = text;
+    button.removeAttribute("title");
+    button.removeAttribute("aria-label");
+    css(button, { padding: HEADER_BUTTON.padding, borderColor: COLORS.border });
+  }
+
   // ---------- removing a card ----------
 
   // Removing takes two clicks on the same button: the first only arms it.
@@ -1369,7 +1394,8 @@
     state.removeArmed = armed;
     // The longer label needs Edit's room on a phone.
     edit.style.display = state.canEdit && !armed ? "" : "none";
-    remove.textContent = armed ? "Confirm remove" : "Remove";
+    if (armed) setText(remove, "Confirm remove");
+    else setIcon(remove, "remove", "Remove");
     css(remove, {
       background: armed ? GRADE_TONES.bad.background : "transparent",
       color: armed ? GRADE_TONES.bad.color : COLORS.muted,
@@ -1535,12 +1561,6 @@
 
   // ---------- open / close ----------
 
-  // Short on a phone, where the header also holds the add buttons.
-  function maximizeLabel(maximized) {
-    if (maximized) return "Restore";
-    return window.innerWidth < 480 ? "Max" : "Maximize";
-  }
-
   // Not remembered: the next page starts with the normal sheet, or every site
   // would open covered.
   function setMaximized(maximized) {
@@ -1548,7 +1568,8 @@
     const { panel, maximize } = state.refs;
     state.maximized = maximized;
     panel.style.height = maximized ? "100%" : `${CONFIG.sheetHeightPercent}%`;
-    maximize.textContent = maximizeLabel(maximized);
+    if (maximized) setIcon(maximize, "restore", "Restore");
+    else setIcon(maximize, "maximize", "Maximize");
     // The room changed, so start from the full type size and fit again.
     styleCurrentCard();
     if (!state.card?.items) fitCard();
