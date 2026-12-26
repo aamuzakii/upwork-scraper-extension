@@ -195,7 +195,7 @@ The Quran reminder has a counter for the pages read today, with a minus and a pl
 button. It starts at 0 each day (WIB) and is shared by all devices. Run
 `sql/quran-pages.sql` once before loading this version.
 
-The Work deck shows how much money you lose this week if you stop working now, and
+The Work deck shows how much more you earn if you finish this week's hours, and
 something that money could buy. It comes every 16th card in Mix, until the week's hours
 are done. The hourly rate and the USD to IDR rate are constants at the top of
 `service-worker.js`; the things and their rough prices are in `content/providers/work.js`.

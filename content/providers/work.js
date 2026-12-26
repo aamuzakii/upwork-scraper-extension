@@ -1,7 +1,8 @@
-// Work: what the unworked Upwork hours of this week cost, as something to buy.
+// Work: what the Upwork hours left this week are worth, as something to buy.
 //
-// "Stop now and you lose Rp 3.1 million" and, below it, a thing that money pays for,
-// another one each time. service-worker.js works out the hours and the money for the
+// "If you finish this week's hours, you earn Rp 3.1 million more" and, below it, a thing
+// that money pays for, another one each time. Keep the wording to what is gained: the
+// user does not want a loss stated, as it can sound like wishing for it. service-worker.js works out the hours and the money for the
 // icon's timer and stores them; the hourly rate and the exchange rate are set there.
 // Once the week's hours are done the deck has nothing to show, so Mix skips it.
 
@@ -59,7 +60,7 @@
   function pickThing(rupiah) {
     const fits = THINGS.filter(({ price, many }) => {
       const count = Math.floor(rupiah / price);
-      // A single thing should cost a fair share of the money, or the loss looks small.
+      // A single thing should cost a fair share of the money, or the money looks small.
       return many ? count >= 1 && count <= MAX_COUNT : count >= 1 && count <= 3;
     });
     const fresh = fits.filter((thing) => thing !== lastThing);
@@ -82,9 +83,9 @@
     const thing = pickThing(work.rupiah);
     const count = thing?.many ? Math.floor(work.rupiah / thing.price) : 1;
     return {
-      prompt: `Stop working now and this week you lose ${formatRupiah(work.rupiah)}`,
+      prompt: `If you finish this week's hours, you earn ${formatRupiah(work.rupiah)} more`,
       answer: thing
-        ? `${thing.icon} That is ${count > 1 ? `${count} ${thing.many}` : thing.one}`
+        ? `${thing.icon} Enough for ${count > 1 ? `${count} ${thing.many}` : thing.one}`
         : "",
       detail: `${formatTime(work.minutes)} left of ${formatTime(work.goalMinutes)}, at $${work.hourlyUsd} an hour`,
       meta: "Work",
