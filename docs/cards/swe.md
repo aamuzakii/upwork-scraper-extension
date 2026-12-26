@@ -5,6 +5,16 @@ tools, architecture, jargon.
 
 Read `common.md` first.
 
+## Who the cards are for
+
+The user is a bootcamp graduate who learned to code in JavaScript. Two gaps matter:
+
+- **SQL** is weak. Explain joins, grouping, NULL and the like plainly, with a tiny query.
+- **Ruby** syntax is unfamiliar. Compare it with the JavaScript equivalent, e.g.
+  `users.map(&:name)` is `users.map(u => u.name)`.
+
+Write examples so a JavaScript developer can read them without looking anything up.
+
 | Column | Content |
 |---|---|
 | `deck` | `SWE` |
