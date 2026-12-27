@@ -129,10 +129,20 @@ const OVERLAY_DISPLAY_MODES = {
 const ADD_CARD_MENU_ID = 'add-card';
 
 // content/add-card.js shows the form. Browser pages such as chrome://extensions
-// run no content scripts, so there it cannot open.
+// run no content scripts, so there it cannot open. Nor can it in a tab that was open
+// before the extension was reloaded, until the tab is refreshed. The icon then shows
+// a "!" on that tab only. When the tab loads a page the browser drops it, and the
+// remaining work time shows again.
 function openAddCard(tab) {
   chrome.tabs.sendMessage(tab.id, { type: 'open-add-card' }).catch((error) => {
     console.warn('[Add card] Cannot open on this page:', error.message);
+    if (tab.status === 'loading') return; // it will open once loaded
+    const tabId = tab.id;
+    chrome.action.setTitle({
+      tabId,
+      title: 'Refresh this tab, then click again. (The form cannot open on browser pages.)',
+    });
+    chrome.action.setBadgeText?.({ tabId, text: '!' }); // not in Firefox for Android
   });
 }
 
