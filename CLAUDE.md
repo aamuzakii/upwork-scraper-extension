@@ -24,6 +24,18 @@ needs no confirmation. Pick the file for the kind of text, then follow it:
 Every one of them builds on `docs/cards/common.md`: read it first. If the kind is
 unclear, ask. A new deck gets its own file here and a row in this table.
 
+## "inbox": text sent from the laptop
+
+The user cannot log in to Claude on their laptop, so they paste text for you into a
+Google Doc titled **shared inbox**. When they say "inbox" or "check inbox", find it by
+that title in their Google Drive (Drive connector, owned by the user) and read it.
+
+- Newest text is at the bottom. Treat it like a pasted message: if it is card or to-do
+  text, follow the table above. Ask before anything riskier than that.
+- Old text may still be there. Skip what was already handled (for cards, check whether
+  the card exists), and say what you added and what you skipped.
+- This repo is public: never commit the doc's link or ID, or copy private text from it.
+
 ## Building: do not get this wrong
 
 - **Code change for Chrome on the computer:** `yarn build`. It writes `dist/` and
