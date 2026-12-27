@@ -21,10 +21,10 @@ fit together. So the sentence matters more than the word.
   understood without it. A long text of several sentences may give more, but at most
   one per sentence.
 - If the user names the words, use exactly those.
-- **A message with a vocabulary list: one card per word in the list**, even if it says
-  "make an Anki card" or lays out the sentence as `Front` / `Back`. Include the easy
-  words too. The sentence and its translation go in the `extra` of every card, as
-  below; do not make a card with the whole sentence on the front.
+- **The front is never a full sentence**, even if the user lays the sentence out as
+  `Front` / `Back`. The front is one word or pattern; the sentence goes in `extra`.
+- A message with a vocabulary list: one card per word in the list, skipping beginner
+  words (您, 数字…).
 - Prefer words at about HSK 5 and above, formal or written-style words (该, 其, 将, 仅,
   无需, 如需, 现已…), and fixed patterns. Never a beginner word (电脑, 可能, 了解…)
   unless the sentence uses it in an unusual way.
