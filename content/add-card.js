@@ -64,11 +64,13 @@
       host.addEventListener(type, (event) => event.stopPropagation());
     }
 
-    // A modal <dialog> sits above everything, the overlay included, and brings
-    // focus handling and Escape with it. It sits in the top-right corner with a
-    // clear backdrop, so it stays out of the way.
+    // It sits in the top-right corner, out of the way. The add form is opened with
+    // show(), not showModal(), which would block the page: the user copies text from
+    // the page while the form is open. So it needs a z-index and its own Escape. The
+    // edit form is modal, so that its card cannot change underneath it.
     const dialog = css(document.createElement("dialog"), {
       position: "fixed",
+      zIndex: "2147483647", // as the overlay; the later one in the page is on top
       inset: "16px 16px auto auto",
       margin: "0",
       width: `min(${row ? 440 : 320}px, calc(100vw - 32px))`,
@@ -85,6 +87,12 @@
       boxShadow: "none",
       textAlign: "left",
     });
+    if (!row) {
+      dialog.addEventListener("keydown", (event) => {
+        // While composing (e.g. pinyin), Escape only cancels the composition.
+        if (event.key === "Escape" && !event.isComposing) dialog.close();
+      });
+    }
     dialog.setAttribute("aria-label", row ? "Edit this flashcard" : "Add a flashcard");
     const PANEL = {
       padding: "12px",
@@ -309,11 +317,15 @@
     // Read every time: the right-click menu can change it too.
     const mode = (await chrome.storage.local.get(DISPLAY_KEY))[DISPLAY_KEY];
     form.display.control.value = mode === "all" ? "all" : "news";
-    // A blocked feed replaces the document, which takes the form out of it.
-    if (!form.host.isConnected) document.documentElement.append(form.host);
-    if (form.dialog.open) return;
-    form.say("", true);
-    form.dialog.showModal();
+    // A blocked feed replaces the document, which takes the form out of it. And a
+    // closed form is moved to the end, to be above the overlay.
+    if (!form.host.isConnected || !form.dialog.open) {
+      document.documentElement.append(form.host);
+    }
+    if (!form.dialog.open) {
+      form.say("", true);
+      form.dialog.show();
+    }
     form.front.control.focus();
   }
 
