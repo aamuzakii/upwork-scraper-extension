@@ -23,6 +23,8 @@
     all: "Every website",
   };
 
+  const HOST_ID = "productivity-add-card-host";
+
   let form = null; // built on first use; kept, so closing does not lose the text
 
   // GitHub's dark theme (Primer), muted and see-through: the form should pass for
@@ -57,12 +59,8 @@
   // and it calls onSaved with the changed columns.
   function build({ row = null, onSaved } = {}) {
     const host = document.createElement("div");
-    host.id = "productivity-add-card-host";
+    host.id = HOST_ID;
     const shadow = host.attachShadow({ mode: "open" });
-    // Typing in the form must not trigger the site's keyboard shortcuts.
-    for (const type of ["keydown", "keypress", "keyup"]) {
-      host.addEventListener(type, (event) => event.stopPropagation());
-    }
 
     // It sits in the top-right corner, out of the way. The add form is opened with
     // show(), not showModal(), which would block the page: the user copies text from
@@ -87,12 +85,6 @@
       boxShadow: "none",
       textAlign: "left",
     });
-    if (!row) {
-      dialog.addEventListener("keydown", (event) => {
-        // While composing (e.g. pinyin), Escape only cancels the composition.
-        if (event.key === "Escape" && !event.isComposing) dialog.close();
-      });
-    }
     dialog.setAttribute("aria-label", row ? "Edit this flashcard" : "Add a flashcard");
     const PANEL = {
       padding: "12px",
@@ -343,6 +335,21 @@
     });
   }
   anki.openEditForm = openEditForm;
+
+  // The site must not see what is typed or pasted in the form: Slack moves the cursor
+  // and the pasted text to its message box. Caught on the way down, at the window, as
+  // a site can listen there too. The browser still types and pastes as usual, but
+  // listeners inside the form do not get these events, so Escape is handled here.
+  for (const type of ["keydown", "keypress", "keyup", "paste", "copy", "cut", "beforeinput", "input"]) {
+    window.addEventListener(type, (event) => {
+      if (event.target?.id !== HOST_ID) return;
+      event.stopImmediatePropagation();
+      // While composing (e.g. pinyin), Escape only cancels the composition. The edit
+      // form is modal: the browser closes it.
+      if (type === "keydown" && event.key === "Escape" && !event.isComposing
+        && event.target === form?.host) form.dialog.close();
+    }, true);
+  }
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message?.type === "open-add-card") open();
