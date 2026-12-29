@@ -147,10 +147,6 @@
       "wattpad.com",
       "penana.com",
       "webtoons.com",
-      // Shopping
-      "shopee.co.id",
-      "tokopedia.com",
-      "lazada.co.id",
       // Indonesian news
       "tribunnews.com",
       "kompas.com",
@@ -241,6 +237,12 @@
       "paypal.com",
       "wise.com",
       "stripe.com",
+      // Shopping
+      "shopee.co.id",
+      "tokopedia.com",
+      "lazada.co.id",
+      "blibli.com",
+      "bukalapak.com",
       // Coding and work
       "github.com",
       "gitlab.com",

@@ -171,9 +171,9 @@ every website, or only on Google search results and distracting sites (the defau
 same choice is under "Settings", below the "Add a flashcard" form, for Firefox on Android,
 which has no right-click menu.
 There is no way to turn it off. The distracting sites (social media, short videos,
-online stories, shopping and Indonesian news) are listed in `distractionHosts` at the
+online stories and Indonesian news) are listed in `distractionHosts` at the
 top of `content/productivity-overlay.js`, and serious sites where it never opens (work,
-AI tools, government, banks) in `quietHosts`; add a domain there
+AI tools, government, banks, shopping) in `quietHosts`; add a domain there
 to cover another site. It hides only for a fullscreen video or a window too small
 to hold it, and comes back by itself. 
 The flashcards come from the Supabase table `anki_cards`. Its `deck` column is the
