@@ -208,6 +208,25 @@
       "translate.google.com",
       "maps.google.com",
       "earth.google.com",
+      "keep.google.com",
+      "tasks.google.com",
+      "contacts.google.com",
+      "photos.google.com",
+      "sites.google.com",
+      "groups.google.com",
+      "classroom.google.com",
+      "script.google.com",
+      "admin.google.com",
+      "one.google.com",
+      "passwords.google.com",
+      "voice.google.com",
+      "analytics.google.com",
+      "tagmanager.google.com",
+      "ads.google.com",
+      "search.google.com", // Search Console, not the search results
+      "lookerstudio.google.com",
+      "colab.research.google.com",
+      "console.firebase.google.com",
       // AI tools
       "claude.ai",
       "claude.com",
@@ -409,12 +428,19 @@
 
   // ---------- environment checks ----------
 
-  // Results pages only (google.com, google.co.id, ...), not Gmail, Maps or Docs.
+  // google.com, google.co.id, ..., but not subdomains such as docs.google.com.
+  function isGoogleMainHost() {
+    return /^(www\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2})$/.test(location.hostname);
+  }
+
+  // Results pages only, not Gmail, Maps or Docs.
   function isGoogleSearch() {
-    return (
-      /^(www\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2})$/.test(location.hostname) &&
-      location.pathname === "/search"
-    );
+    return isGoogleMainHost() && location.pathname === "/search";
+  }
+
+  // Google Maps lives at google.com/maps, so a host name alone cannot match it.
+  function isGoogleMaps() {
+    return isGoogleMainHost() && /^\/maps(\/|$)/.test(location.pathname);
   }
 
   function onHostList(list) {
@@ -427,7 +453,7 @@
   }
 
   function isQuietSite() {
-    return onHostList(CONFIG.quietHosts);
+    return onHostList(CONFIG.quietHosts) || isGoogleMaps();
   }
 
   // The page went fullscreen, e.g. its own video. A video in the card going
