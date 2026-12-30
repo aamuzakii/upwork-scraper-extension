@@ -42,6 +42,27 @@ Artinya: Ayahnya memberinya harta yang kunci-kuncinya saja berat dipikul para le
   prophets. If a change would do that, use ordinary people and things instead.
 - Do not present it as a verse: no quotation marks or verse brackets around it.
 
+### A good example to follow
+
+The user likes how this card uses its sentence (front `يَصَّدَّعُونَ`, back
+`terpisah-pisah`):
+
+```
+Surah Ar-Rum, ayat 43
+yaṣṣadda'ūn · akar ص د ع
+Konteks: أَسْرِعْ إِلَى الْمَلْعَبِ قَبْلَ أَنْ يَنْتَهِيَ الْحَفْلُ، فَالنَّاسُ بَعْدَهُ يَصَّدَّعُونَ
+Artinya: Segeralah ke lapangan sebelum acaranya selesai, karena setelah itu orang-orang terpisah-pisah.
+```
+
+Why it works:
+
+- **Same skeleton as the verse:** a command, then "before … comes", then what people
+  do after that. The vocab word closes the sentence, as it closes the verse.
+- **Everyday scene:** a field and an event replace the verse's subject, so it is
+  clearly not the Quran's text and says nothing about Allah or religion.
+- **The scene explains the word:** people going separate ways when an event ends is
+  easy to picture, so the meaning can be guessed from the sentence.
+
 ## Root and spelling
 
 The root is nice to have, not required. Skipping it is always fine.
