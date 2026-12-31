@@ -65,6 +65,8 @@
 // @property {OverlayStyle} [style]  Overrides the deck's style for this card.
 // @property {boolean} [removable]  Show the Remove button for this card. Needs
 //   provider.remove().
+// @property {boolean} [flaggable]  Show the "?" button for this card. Needs
+//   provider.flag().
 // @property {boolean} [editable]  Show the Edit button for this card. Needs
 //   provider.edit().
 // @property {boolean} [stays]  The deck offers this same card again until one of its
@@ -105,6 +107,8 @@
 // @property {(card: OverlayCard) => Promise<void>} [remove]  Takes a card out of
 //   the deck. The overlay does wait for this one, and stays on the card if it
 //   throws.
+// @property {(card: OverlayCard) => Promise<void>} [flag]  Marks a card the user does
+//   not understand, and takes it out of the deck until it is fixed. Works like remove.
 // @property {(card: OverlayCard) => Promise<Object | null>} [edit]  Lets the user
 //   change a card, and gives the card fields that are now different, or null. The
 //   overlay stays on the card.
@@ -355,6 +359,7 @@
     detailCollapsed: false, // the detail is cut to one line
     removeArmed: false, // true after the first of the two Remove clicks
     canEdit: false, // the current card has an Edit button
+    canFlag: false, // the current card has a "?" button
     pinnedLinks: null, // shown in the footer while pinned, e.g. a reading link
     card: null,
     host: null,
@@ -541,7 +546,7 @@
     panel.setAttribute("aria-hidden", "true");
 
     // The header carries the deck name and, for decks that support it, a small
-    // Edit and Remove icons. There is still no × and no minimize.
+    // "?", Edit and Remove icons. There is still no × and no minimize.
     const header = document.createElement("header");
     css(header, {
       // The deck name stays centred, and is what gives way on a narrow phone.
@@ -589,6 +594,13 @@
     setIcon(edit, "edit", "Edit");
     edit.addEventListener("click", editCard);
 
+    const flag = document.createElement("button");
+    flag.type = "button";
+    flag.className = "flag";
+    css(flag, { ...HEADER_BUTTON, display: "none" });
+    setIcon(flag, "flag", "I don't get this card: hide it until it is fixed");
+    flag.addEventListener("click", flagCard);
+
     const cardButtons = document.createElement("div");
     css(cardButtons, {
       alignItems: "center",
@@ -598,7 +610,7 @@
       gap: "6px",
       whiteSpace: "nowrap",
     });
-    cardButtons.append(edit, remove);
+    cardButtons.append(flag, edit, remove);
 
     // Opposite corner from Remove. Covers the whole page, and back again.
     const maximize = document.createElement("button");
@@ -848,6 +860,7 @@
       maximize,
       addButtons,
       remove,
+      flag,
       edit,
       body,
       image,
@@ -1377,6 +1390,7 @@
     maximize: "M3 3h10v10H3z",
     restore: "M3 5.5h7.5V13H3z M5.5 5.5V3H13v7.5h-2.5",
     edit: "M3 13l.7-3L10.5 3.2l2.3 2.3L6 12.3z M9 4.7L11.3 7",
+    flag: "M5 5.8a3 3 0 1 1 4.4 2.6c-.9.5-1.4 1-1.4 2.1 M8 13v.2",
     remove: "M2.5 4.5h11 M6 4.5V2.5h4v2 M4 4.5l.6 9h6.8l.6-9 M6.8 7v4 M9.2 7v4",
   };
 
@@ -1403,7 +1417,7 @@
     button.replaceChildren(svg);
     button.title = label;
     button.setAttribute("aria-label", label);
-    css(button, { padding: "4px 7px", borderColor: "transparent", color: COLORS.text });
+    css(button, { padding: "4px", borderColor: "transparent", color: COLORS.text });
   }
 
   function setText(button, text) {
@@ -1417,10 +1431,11 @@
 
   // Removing takes two clicks on the same button: the first only arms it.
   function armRemove(armed) {
-    const { remove, edit } = state.refs;
+    const { remove, flag, edit } = state.refs;
     if (!remove) return;
     state.removeArmed = armed;
-    // The longer label needs Edit's room on a phone.
+    // The longer label needs the room of the other two on a phone.
+    flag.style.display = state.canFlag && !armed ? "" : "none";
     edit.style.display = state.canEdit && !armed ? "" : "none";
     if (armed) setText(remove, "Confirm remove");
     else setIcon(remove, "remove", "Remove");
@@ -1430,13 +1445,15 @@
     });
   }
 
-  // Show Edit and Remove only for a card that allows them; null hides both.
+  // Show each button only for a card that allows it; null hides them all.
   function syncCardButtons(card) {
-    const { remove, edit } = state.refs;
+    const { remove, flag } = state.refs;
     if (!remove) return;
     const provider = providers.get(state.activeProviderId);
     remove.style.display = card?.removable && provider?.remove ? "" : "none";
     remove.disabled = false;
+    flag.disabled = false;
+    state.canFlag = Boolean(card?.flaggable && provider?.flag);
     state.canEdit = Boolean(card?.editable && provider?.edit);
     armRemove(false);
   }
@@ -1465,6 +1482,29 @@
       return;
     }
     // The user may have graded the card or switched deck in the meantime.
+    if (state.card === card) renderCard();
+  }
+
+  // ---------- marking a card as unclear ----------
+
+  // One click is enough: nothing is lost, the card waits to be looked at.
+  async function flagCard() {
+    const provider = providers.get(state.activeProviderId);
+    const card = state.card;
+    if (!provider?.flag || !card?.flaggable) return;
+
+    const { flag, meta } = state.refs;
+    flag.disabled = true;
+    try {
+      await provider.flag(card);
+    } catch (error) {
+      console.warn("[overlay] flag() failed:", error);
+      if (state.card === card) {
+        syncCardButtons(card);
+        meta.textContent = "Could not mark this card — try again";
+      }
+      return;
+    }
     if (state.card === card) renderCard();
   }
 
@@ -1758,6 +1798,7 @@
       next: provider.next,
       grade: typeof provider.grade === "function" ? provider.grade : null,
       remove: typeof provider.remove === "function" ? provider.remove : null,
+      flag: typeof provider.flag === "function" ? provider.flag : null,
       edit: typeof provider.edit === "function" ? provider.edit : null,
       toggle: typeof provider.toggle === "function" ? provider.toggle : null,
       add: provider.add ?? null,

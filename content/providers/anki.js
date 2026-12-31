@@ -12,12 +12,13 @@
 // Schema: sql/anki-cards.sql creates the table; sql/anki-scheduling.sql adds the
 // scheduling columns (state, step, due_at, interval_days, ease, reps, lapses)
 // and the anon UPDATE policy grading needs; sql/anki-remove.sql adds removed_at
-// for the Remove button; sql/anki-categories.sql adds introduced_at. Run all four
-// once, in that order.
+// for the Remove button; sql/anki-categories.sql adds introduced_at;
+// sql/anki-need-evaluate.sql adds need_evaluate for the "?" button. Run all five once,
+// in that order.
 //
 // Scheduler: Anki's classic SM-2-ish model, trimmed to four grades.
-//   new      -> learning, through the 10m/60m steps, then graduates to review
-//   learning -> relearns on Again, backs up a step on Hard, advances on Good
+//   new      -> Good goes straight to review; Again/Hard go to learning (10m)
+//   learning -> Again and Hard repeat the step; Good goes to review
 //   review   -> Again lapses to relearn; Hard/Good/Easy multiply the interval
 //               by HARD_INTERVAL_MULT / ease / ease*EASY_BONUS
 //   relearn  -> back to review once it comes due and is passed
@@ -41,7 +42,7 @@
   const { request } = globalThis.productivityOverlaySupabase;
 
   const NEW_PER_DAY = 30; // per category
-  const NEW_SHARE = 0.7; // of the turns; the rest are reviews
+  const NEW_SHARE = 0.85; // of the turns; the rest are reviews
 
   const ANSWER_STYLE = {
     answerFont:
@@ -139,9 +140,9 @@
   ].join(",");
 
   // ---------- schedule constants (Anki defaults, except the first intervals) ----------
-  // Longer than Anki's 1m/10m so a card does not come back in the same browsing
-  // burst: new + Good returns once after 60m, Again after 10m.
-  const LEARNING_STEPS_MIN = [10, 60]; // minutes
+  // One step, for Again and Hard only. Good on a new card skips it, so that a word the
+  // user got right does not come back the same day.
+  const LEARNING_STEPS_MIN = [10]; // minutes
   const RELEARN_STEPS_MIN = [10]; // minutes
   const GRADUATING_INTERVAL_DAYS = 3;
   const EASY_INTERVAL_DAYS = 30; // at least this, whatever the card's state
@@ -176,7 +177,7 @@
         return review(now, EASY_INTERVAL_DAYS, withEase(EASE_EASY));
       }
       if (gradeId === "good") {
-        return learning(now, 1, easeIn);
+        return review(now, GRADUATING_INTERVAL_DAYS, easeIn);
       }
       // again / hard: both restart the learning steps from the first step.
       return learning(now, 0, gradeId === "again" ? withEase(EASE_AGAIN) : easeIn);
@@ -402,6 +403,7 @@
       grades: gradeList(row),
       removable: true,
       editable: true,
+      flaggable: true,
       // Carried so grade() can compute the next state without refetching.
       // Fields match the DB row so a mutation here is a mutation of the cache.
       row,
@@ -422,7 +424,7 @@
   async function pickCard(deck) {
     const now = Date.now();
     const nowIso = new Date(now).toISOString();
-    const active = { removed_at: "is.null" };
+    const active = { removed_at: "is.null", need_evaluate: "is.false" };
 
     const pickReview = async () => {
       const due = await selectCards(
@@ -537,6 +539,12 @@
     await patchCard(card.row.id, { removed_at: new Date().toISOString() });
   }
 
+  // The user does not understand the card at all. It is not shown again until it has
+  // been split, reworded or removed (see docs/cards/evaluate.md). Throws like remove().
+  async function flag(card) {
+    await patchCard(card.row.id, { need_evaluate: true });
+  }
+
   // Opens the form of content/add-card.js, which saves.
   async function edit(card) {
     const changes = await globalThis.productivityOverlayAnki.openEditForm(card.row);
@@ -554,6 +562,7 @@
       next: () => nextCard(deck),
       grade,
       remove,
+      flag,
       edit,
     });
   }

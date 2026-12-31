@@ -19,6 +19,7 @@ needs no confirmation. Pick the file for the kind of text, then follow it:
 | A security term (attacks, defences, login and secrets) | `docs/cards/cybersecurity.md` |
 | Electricity, wiring at home, electronics, or an IoT part or project | `docs/cards/electrical.md` |
 | An Arabic word from the Quran, or "Quranic vocab" | `docs/cards/quranic.md` |
+| "Evaluate my cards", or anything about unclear or marked cards | `docs/cards/evaluate.md` |
 | "Add to-do …" | `docs/cards/todo.md` |
 
 Every one of them builds on `docs/cards/common.md`: read it first. If the kind is

@@ -16,7 +16,7 @@ words over perfect recall**. Do not "fix" this back to Anki's rules unless asked
 This follows classic Anki (SM-2), not the newer FSRS.
 
 - Four grades: Again, Hard, Good, Easy.
-- Short learning steps first, then growing gaps in days.
+- A short learning step for cards you miss, then growing gaps in days.
 - Good multiplies the gap by the card's ease, which starts at 2.5. Hard multiplies it
   by 1.2.
 - Again and Hard lower the ease, Easy raises it.
@@ -26,15 +26,19 @@ This follows classic Anki (SM-2), not the newer FSRS.
 
 | | Anki default | Ours | Constant |
 |---|---|---|---|
-| Next card | All of today's due reviews, with a few new cards mixed in | 70% of turns show a new card, even when reviews are waiting | `NEW_SHARE` |
+| Next card | All of today's due reviews, with a few new cards mixed in | 85% of turns show a new card, even when reviews are waiting | `NEW_SHARE` |
 | Order of new cards | Oldest first | Random | in `pickCard()` |
 | Easy | 4 days on a new card | At least 30 days, on any card | `EASY_INTERVAL_DAYS` |
-| First gap after learning | 1 day | 3 days | `GRADUATING_INTERVAL_DAYS` |
-| Learning steps | 1 and 10 minutes | 10 and 60 minutes | `LEARNING_STEPS_MIN` |
+| Good on a new card | 10 minutes, then 1 day | Straight to 3 days | in `scheduleNext()`, `GRADUATING_INTERVAL_DAYS` |
+| Again or Hard on a new card | 1 to 6 minutes, then the 10 minute step | 10 minutes, then Good gives 3 days | `LEARNING_STEPS_MIN` |
 | New cards a day | 20 per deck | 30 per category | `NEW_PER_DAY` |
 | After forgetting | The gap restarts at 1 day | The old gap comes back | in `scheduleNext()` |
 
-If new cards or reviews run out, the other kind fills in.
+If new cards or reviews run out, the other kind fills in. So a category with no new cards
+left shows only reviews, whatever `NEW_SHARE` is; the cure is adding cards.
+
+Until 31 December 2026, `NEW_SHARE` was 0.7 and Good on a new card came back after an hour
+first. Most of the waiting reviews were cards in those short steps, which felt repetitive.
 
 ### Easy, explained
 
@@ -57,10 +61,12 @@ What each button is for:
 - **Good**: I got it, but remind me.
 - **Easy**: I know this, stop showing it.
 - **Remove**: never show it again.
+- **?**: I do not understand this card at all. It is hidden, with its schedule untouched,
+  until it is split, reworded or removed (`need_evaluate`, see `docs/cards/evaluate.md`).
 
 ## The price
 
 Reviews can come late and pile up, so more words are forgotten than with real Anki.
 
-- Forgetting too much: lower `NEW_SHARE` to 0.5.
-- Still repetitive: raise it to 0.9.
+- Forgetting too much: lower `NEW_SHARE` to 0.7, or give Good on a new card its one-hour check back.
+- Still repetitive: raise it to 0.95, and check that the category still has new cards.

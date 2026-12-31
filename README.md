@@ -185,7 +185,7 @@ full sentence it was heard in. A new category is an entry in `CATEGORIES` in
 `content/providers/anki.js` plus rows with that `deck`.
 
 The default deck, Mix, alternates between the categories and shows the to-do list,
-the Quran reminder and the zikr reminder once every 32 cards each. About 70% of flashcards are new ones, picked at random, and the rest are
+the Quran reminder and the zikr reminder once every 32 cards each. About 85% of flashcards are new ones, picked at random, and the rest are
 reviews, so it does not keep repeating the same words. **Easy** puts a card away for at
 least a month. Each category adds at most 30 new cards a day. The numbers are constants in
 `content/providers/anki.js`.
@@ -207,6 +207,11 @@ The bin icon in the right corner takes a card out of the deck (two
 clicks). It sets `removed_at` on the row rather than deleting it. Run
 `sql/anki-remove.sql` once before loading this version; that file also shows how
 to restore removed cards or delete them permanently.
+
+The question mark icon is for a card you do not understand at all. One click sets
+`need_evaluate` on the row and hides the card until it has been split into simpler cards,
+reworded or removed: ask Claude to "evaluate my cards". Run `sql/anki-need-evaluate.sql`
+once before loading this version.
 
 The pencil icon next to it opens the add form filled in with the
 flashcard, to change its wording. Its schedule stays as it is. There is no undo.
