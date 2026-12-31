@@ -4,7 +4,7 @@
 // The Anki categories alternate. The to-do list, the Quran reminder and the zikr
 // reminder each come once every 32 cards (about 3%), spread out. What the
 // work hours left would earn (work.js) comes every 16th card (about 6%). An English
-// video comes every 12th card (about 8%) and a religious lecture every 8th (12.5%).
+// video and a religious lecture each come once every 64 cards (about 1.6%), 32 apart.
 // The offsets in EXTRAS keep any two from falling on the same card. A deck with nothing
 // to show is skipped, so the zikr reminder stops once it is done. The turn is stored, so
 // the rotation carries on from page to page instead of starting over at the first
@@ -24,8 +24,8 @@
     { id: "quran", every: 32, offset: 21 },
     { id: "zikr", every: 32, offset: 31 },
     { id: "work", every: 16, offset: 3 },
-    { id: "watch", every: 12, offset: 6 },
-    { id: "lecture", every: 8, offset: 4 },
+    { id: "watch", every: 64, offset: 6 },
+    { id: "lecture", every: 64, offset: 38 },
   ];
   const TURN_KEY = "productivityOverlayMixTurn";
 

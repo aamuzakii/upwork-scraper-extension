@@ -223,7 +223,7 @@ to let that button save. Anyone with the publishable key can read and add to tha
 
 Two decks offer videos from the Supabase table `videos`, set up by `sql/videos.sql`:
 **Watch** (`category` = `english`) and **Lectures** (`lecture`, religious lectures). In Mix
-Watch gets every 12th card and Lectures every eighth. Add a video as a row; no release is
+Watch and Lectures each get one card in 64 (about 1.6%). Add a video as a row; no release is
 needed. Each deck keeps offering the same video, in case you only watched half, until you
 press **Finished** (`watched_at`, never shown again; needs `sql/videos-watched.sql`),
 **Skip** (another one now, this one may come back) or Remove (`removed_at`, not
