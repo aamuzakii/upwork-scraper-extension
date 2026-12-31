@@ -4,9 +4,13 @@ Single Arabic words from the Quran.
 
 Read `common.md` first.
 
-**Never put a whole verse, or a phrase of one, on any card or anywhere in this
+**The goal:** when the user hears a verse recited, they understand it at once in
+Bahasa Indonesia. So each word needs an Arabic sentence that sounds like its verse.
+
+**Never put a whole verse, or an exact phrase of one, on any card or anywhere in this
 extension.** The user treats verses as sacred (a phone goes to the toilet). A single
-word is not a verse.
+word is not a verse. Neither is a sentence modelled on a verse but changed, as
+described under "The context sentence" below.
 
 | Column | Content |
 |---|---|
@@ -18,10 +22,48 @@ word is not a verse.
 `extra`:
 
 ```
-Surah Adh-Dhariyat, verse 7
-al-ḥubuk · root ح ب ك (to weave tightly)
-Context: what the verse translation and / or a basic sentence using that vocab. let say if the vocab is "kitab" meaning: buku. the basic sentence would be "saya beli buku"
+Surah Al-Qasas, ayat 76
+tanū'u · akar ن و أ
+Konteks: آتَاهَا أَبُوهَا كُنُوزًا إِنَّ مَفَاتِحَهَا لَتَنُوءُ بِالرِّجَالِ
+Artinya: Ayahnya memberinya harta yang kunci-kuncinya saja berat dipikul para lelaki.
 ```
+
+## The context sentence
+
+- A full sentence **in Arabic**, with vowel marks, then its meaning in Indonesian.
+- Keep the structure and content close to the verse, and keep the vocab word in the
+  same form as on `front`, so that the user recognizes the verse when listening.
+- Always change something, so that it is not the Quran's text. A small change is
+  enough: the pronoun (he to she), the person, the object or the place. Fix the grammar
+  that depends on it.
+- Compare it with the real verse before adding it. If it is identical to the verse or
+  to a phrase of it, change it more.
+- The changed sentence must not say anything false or disrespectful about Allah or the
+  prophets. If a change would do that, use ordinary people and things instead.
+- Do not present it as a verse: no quotation marks or verse brackets around it.
+
+### A good example to follow
+
+The user likes how this card uses its sentence (front `يَصَّدَّعُونَ`, back
+`terpisah-pisah`):
+
+```
+Surah Ar-Rum, ayat 43
+yaṣṣadda'ūn · akar ص د ع
+Konteks: أَسْرِعْ إِلَى الْمَلْعَبِ قَبْلَ أَنْ يَنْتَهِيَ الْحَفْلُ، فَالنَّاسُ بَعْدَهُ يَصَّدَّعُونَ
+Artinya: Segeralah ke lapangan sebelum acaranya selesai, karena setelah itu orang-orang terpisah-pisah.
+```
+
+Why it works:
+
+- **Same skeleton as the verse:** a command, then "before … comes", then what people
+  do after that. The vocab word closes the sentence, as it closes the verse.
+- **Everyday scene:** a field and an event replace the verse's subject, so it is
+  clearly not the Quran's text and says nothing about Allah or religion.
+- **The scene explains the word:** people going separate ways when an event ends is
+  easy to picture, so the meaning can be guessed from the sentence.
+
+## Root and spelling
 
 The root is nice to have, not required. Skipping it is always fine.
 
@@ -37,4 +79,4 @@ Copy the Arabic spelling from a real Quran text (e.g. api.alquran.cloud, edition
 `quran-simple`) rather than typing it from memory. Say that meanings and context are
 your own glosses, not from a tafsir.
 
-all in bahasa indonesia
+Everything except the Arabic is in bahasa indonesia.
