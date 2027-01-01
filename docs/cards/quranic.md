@@ -10,7 +10,8 @@ Bahasa Indonesia. So each word needs an Arabic sentence that sounds like its ver
 **Never put a whole verse, or an exact phrase of one, on any card or anywhere in this
 extension.** The user treats verses as sacred (a phone goes to the toilet). A single
 word is not a verse. Neither is a sentence modelled on a verse but changed, as
-described under "The context sentence" below.
+described under "The context sentence" below. The verse's meaning in Indonesian is also
+fine, and wanted: see "The verse's meaning" below. Only its Arabic text is off limits.
 
 | Column | Content |
 |---|---|
@@ -26,6 +27,7 @@ Surah Al-Qasas, ayat 76
 tanū'u · akar ن و أ
 Konteks: آتَاهَا أَبُوهَا كُنُوزًا إِنَّ مَفَاتِحَهَا لَتَنُوءُ بِالرِّجَالِ
 Artinya: Ayahnya memberinya harta yang kunci-kuncinya saja berat dipikul para lelaki.
+Arti ayat: Qarun termasuk kaum Musa, tetapi ia menzalimi mereka. Kami beri dia harta yang kunci-kuncinya saja berat dipikul sekelompok orang kuat.
 ```
 
 ## The context sentence
@@ -52,6 +54,7 @@ Surah Ar-Rum, ayat 43
 yaṣṣadda'ūn · akar ص د ع
 Konteks: أَسْرِعْ إِلَى الْمَلْعَبِ قَبْلَ أَنْ يَنْتَهِيَ الْحَفْلُ، فَالنَّاسُ بَعْدَهُ يَصَّدَّعُونَ
 Artinya: Segeralah ke lapangan sebelum acaranya selesai, karena setelah itu orang-orang terpisah-pisah.
+Arti ayat: Hadapkanlah wajahmu kepada agama yang lurus sebelum datang hari dari Allah yang tidak dapat ditolak. Pada hari itu manusia terpisah-pisah.
 ```
 
 Why it works:
@@ -62,6 +65,20 @@ Why it works:
   clearly not the Quran's text and says nothing about Allah or religion.
 - **The scene explains the word:** people going separate ways when an event ends is
   easy to picture, so the meaning can be guessed from the sentence.
+
+## The verse's meaning
+
+The last line of `extra`, after the example: `Arti ayat:` and what the real verse says.
+The user often knows each word but loses what the verse is about, so this line brings
+the context back.
+
+- **Indonesian only.** Never add the verse's Arabic, not even the phrase with the word.
+- Give the whole verse. If it is long, give the part around the word, enough to follow
+  it on its own.
+- If the verse does not show who is speaking or who is meant, add it in brackets, e.g.
+  `(Ucapan orang kafir yang mengejek hari kebangkitan.)`
+- Use the same Indonesian word for the vocab word as on `back`, when it fits.
+- Check the meaning against a published translation, not from memory alone.
 
 ## Root and spelling
 
