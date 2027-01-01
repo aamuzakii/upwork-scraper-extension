@@ -41,6 +41,9 @@
 // The header title is a button that cycles through the registered decks, and
 // the choice is remembered across pages and reloads.
 //
+// Code in `prompt`, `answer` and `detail` is drawn in a box: `like this` inside a
+// sentence, or between two lines of ``` for a block that keeps its spacing.
+//
 // @typedef {Object} OverlayCard
 // @property {string} prompt  Always-visible text, e.g. the character.
 // @property {string} [answer]  Revealed on click, e.g. pinyin or who said it.
@@ -321,6 +324,7 @@
   };
 
   const FONT_STACK = "system-ui, -apple-system, 'Segoe UI', sans-serif";
+  const CODE_FONT_STACK = "ui-monospace, Menlo, Consolas, 'Roboto Mono', monospace";
 
   // The small buttons in the sheet's top corners.
   const HEADER_BUTTON = {
@@ -693,6 +697,7 @@
       margin: "0",
       font: DEFAULT_CARD_STYLE.promptFont,
       fontWeight: DEFAULT_CARD_STYLE.promptWeight,
+      maxWidth: "100%", // a long line of code scrolls instead of widening this
       wordBreak: "break-word",
       textWrap: "pretty",
     });
@@ -705,6 +710,7 @@
       font: DEFAULT_CARD_STYLE.answerFont,
       letterSpacing: DEFAULT_CARD_STYLE.answerLetterSpacing,
       color: COLORS.accent,
+      maxWidth: "100%",
     });
 
     const detail = document.createElement("p");
@@ -939,9 +945,82 @@
     applyCardStyle({ style: { ...provider?.style, ...state.card?.style } });
   }
 
+  // A ``` block, with an optional language name after the first ```, or `code`.
+  const CODE_PATTERN = /```(?:[\w+#-]*[ \t]*\r?\n)?([\s\S]+?)```|`([^`\n]+)`/g;
+
+  // Show card text, with its code in boxes. Text without backticks stays as it is.
+  // Returns where the first block starts, or -1.
+  function renderText(element, text) {
+    element.textContent = "";
+    let end = 0;
+    let firstBlock = -1;
+    for (const match of text.matchAll(CODE_PATTERN)) {
+      const [whole, block, inline] = match;
+      const isBlock = block !== undefined;
+      let before = text.slice(end, match.index);
+      end = match.index + whole.length;
+      if (isBlock) {
+        // The box has its own line, so the line breaks around it would be extra.
+        before = before.replace(/\r?\n[ \t]*$/, "");
+        end += text.slice(end).match(/^[ \t]*\r?\n|/)[0].length;
+        if (firstBlock < 0) firstBlock = match.index;
+      }
+      element.append(before, isBlock ? codeBlock(block.trimEnd()) : codeBox(inline));
+    }
+    element.append(text.slice(end));
+    return firstBlock;
+  }
+
+  function codeBox(text) {
+    const code = document.createElement("code");
+    code.textContent = text;
+    css(code, {
+      fontFamily: CODE_FONT_STACK,
+      fontSize: "0.9em",
+      fontWeight: "400",
+      letterSpacing: "normal",
+      color: COLORS.text,
+      background: COLORS.surface,
+      border: `1px solid ${COLORS.border}`,
+      borderRadius: "5px",
+      padding: "0 0.3em",
+      webkitBoxDecorationBreak: "clone", // a whole box on each line if it wraps
+      boxDecorationBreak: "clone",
+    });
+    return code;
+  }
+
+  // The outer element gives the box its own line; the box follows the text's alignment.
+  function codeBlock(text) {
+    const line = document.createElement("span");
+    css(line, { display: "block", margin: "6px 0" });
+    const code = codeBox(text);
+    css(code, {
+      display: "inline-block",
+      boxSizing: "border-box",
+      maxWidth: "100%",
+      overflowX: "auto", // long lines scroll inside the box
+      verticalAlign: "top",
+      fontSize: "min(1em, 14px)", // the prompt's type is far too big for code
+      lineHeight: "1.45",
+      padding: "8px 12px",
+      textAlign: "left",
+      whiteSpace: "pre",
+      wordBreak: "normal",
+    });
+    line.append(code);
+    return line;
+  }
+
   // Cut the detail to one line ending in "…", or show all of it.
   function setDetailCollapsed(collapsed) {
     const { detail } = state.refs;
+    const text = state.card?.detail ?? "";
+    const firstBlock = renderText(detail, text);
+    if (collapsed && firstBlock >= 0) {
+      // A box cannot be cut to one line, so name it instead.
+      renderText(detail, `${text.slice(0, firstBlock).trim()} Show code…`.trim());
+    }
     css(detail, {
       whiteSpace: collapsed ? "nowrap" : "pre-line",
       overflow: collapsed ? "hidden" : "visible",
@@ -957,7 +1036,12 @@
   function expandDetail() {
     if (!state.detailCollapsed) return;
     setDetailCollapsed(false);
-    state.refs.detail.style.textAlign = "left"; // easier to read when long
+    const { body, detail } = state.refs;
+    detail.style.textAlign = "left"; // easier to read when long
+    // The sheet has little room below the answer, so bring the code up into view.
+    if (detail.querySelector("code")) {
+      body.scrollTop += detail.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    }
   }
 
   // The sheet is short, so big type plus an answer and a sentence may not fit.
@@ -965,6 +1049,7 @@
   // answer, until everything is in view.
   function fitCard() {
     const { body, prompt, answer, detail } = state.refs;
+    body.scrollTop = 0;
     setDetailCollapsed(false);
     const lineHeight = parseFloat(getComputedStyle(detail).lineHeight);
     if (
@@ -1529,9 +1614,9 @@
 
     const { prompt, answer, detail, primary } = state.refs;
     styleCurrentCard(); // full type size again, for fitCard()
-    prompt.textContent = card.prompt;
-    answer.textContent = card.answer ?? "";
-    detail.textContent = card.detail ?? "";
+    renderText(prompt, card.prompt);
+    renderText(answer, card.answer ?? "");
+    renderText(detail, card.detail ?? "");
     answer.style.display = "none";
     detail.style.display = "none";
     primary.disabled = !card.answer && !card.detail;
@@ -1575,7 +1660,7 @@
     state.card = card ?? null;
     syncCardButtons(state.card);
     styleCurrentCard();
-    state.refs.prompt.textContent = card?.prompt ?? "—";
+    renderText(state.refs.prompt, card?.prompt ?? "—");
     const { video } = state.refs;
     if (card?.video) {
       video.src = card.video;
@@ -1594,8 +1679,8 @@
       state.refs.image.removeAttribute("src");
       state.refs.image.style.display = "none";
     }
-    state.refs.answer.textContent = card?.answer ?? "";
-    state.refs.detail.textContent = card?.detail ?? "";
+    renderText(state.refs.answer, card?.answer ?? "");
+    renderText(state.refs.detail, card?.detail ?? "");
     state.refs.meta.textContent = composeMeta(card);
     state.refs.answer.style.display = "none";
     state.refs.detail.style.display = "none";

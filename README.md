@@ -191,6 +191,9 @@ least a month. Each category adds at most 30 new cards a day. The numbers are co
 `content/providers/anki.js`.
 Run `sql/anki-categories.sql` once before loading this version.
 
+Backticks in a card draw a box around code, a command or an error message: `` `git stash` ``
+inside a sentence, or a block between two lines of ```` ``` ````, which keeps its spacing.
+
 The Quran reminder has a counter for the pages read today, with a minus and a plus
 button. It starts at 0 each day (WIB) and is shared by all devices. Run
 `sql/quran-pages.sql` once before loading this version.

@@ -19,6 +19,9 @@ Set only `deck`, `front`, `back` and `extra`. The defaults make the card new and
 2. Keep `back` to one short line, because the overlay is small. **Put everything else
    the user wrote in `extra`, in full, with its line breaks.** Never summarize it or
    drop any of it.
+   Put code, commands and error messages in backticks, and the overlay draws a box
+   around them: `` `git stash` `` in a sentence, or a block between two lines of
+   ```` ``` ```` (mostly in `extra`), which keeps its indentation.
 3. Replace names of colleagues, clients and companies with "a colleague" and so on.
    Anyone with the extension's public key can read this table. Say that you did.
 4. Insert with the Supabase MCP tool `execute_sql`. Dollar quotes avoid trouble with
